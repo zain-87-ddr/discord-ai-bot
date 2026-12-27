@@ -151,7 +151,7 @@ async function handleWarns(message: Message) {
     await reply(message, "اكتب **warns @member** أو اعمل Reply على رسالة العضو ثم اكتب **warns**.");
     return;
   }
-  const records = await getWarningRecords(message.guild.id, target.id);
+  const records = (await getWarningRecords(message.guild.id, target.id)).filter((warning) => warning.status === "active");
   const activeCount = await getWarningCount(message.guild.id, target.id);
   const language = await getGuildTextLanguage(message.guild.id);
   const embed = new EmbedBuilder()
