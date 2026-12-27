@@ -1,3 +1,5 @@
+import { AttachmentBuilder } from "discord.js";
+import { extractCodeArtifacts } from "../ai/code-artifacts.js";
 import { v2Components } from "./ui.js";
 import type { ConversationRequest } from "./message-intake.js";
 
@@ -54,11 +56,18 @@ export async function deliverConversationResponse(
 ): Promise<void> {
   const chunks = splitMessage(response);
   if (chunks.length === 0) return;
+  const codeFiles = extractCodeArtifacts(response).map((artifact) =>
+    new AttachmentBuilder(Buffer.from(artifact.content, "utf8"), { name: artifact.name }),
+  );
 
   if (request.destination === "dm") {
     try {
-      for (const chunk of chunks) {
-        await request.sourceMessage.author.send({ ...v2Components(chunk), allowedMentions: { parse: [] } });
+      for (const [index, chunk] of chunks.entries()) {
+        await request.sourceMessage.author.send({
+          ...v2Components(chunk),
+          ...(index === 0 && codeFiles.length ? { files: codeFiles } : {}),
+          allowedMentions: { parse: [] },
+        });
       }
       return;
     } catch {
@@ -70,9 +79,10 @@ export async function deliverConversationResponse(
     }
   }
 
-  for (const chunk of chunks) {
+  for (const [index, chunk] of chunks.entries()) {
     await request.sourceMessage.reply({
       ...v2Components(chunk),
+      ...(index === 0 && codeFiles.length ? { files: codeFiles } : {}),
       allowedMentions: { repliedUser: false },
     });
   }
