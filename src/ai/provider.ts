@@ -39,6 +39,7 @@ export type AIActionPlan = {
   category?: string;
   topic?: string;
   reply?: string;
+  steps?: AIActionPlan[];
 };
 
 export type AIProvider = {
