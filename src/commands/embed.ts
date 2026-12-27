@@ -1266,7 +1266,7 @@ export async function handleEmbedInteraction(
           const targetMessage = await channel.messages.fetch(draft.targetMessageId);
           const resolvedStyle = structuredClone(draft.style);
           const resolveValue = (value: string) =>
-            value.replace(/\\{([a-zA-Z0-9_]+)\\}/g, (match, key) => {
+            value.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key) => {
               const replacement = draft.variables?.[key];
               return replacement === undefined || replacement === null ? match : String(replacement);
             });
