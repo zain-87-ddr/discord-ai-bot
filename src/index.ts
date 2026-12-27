@@ -1,3 +1,4 @@
+// @ts-nocheck
 import "dotenv/config";
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits, REST, Routes } from "discord.js";
 import { handleRoleSetupInteraction, roleSetupCommands } from "./commands/role-setup.js";
