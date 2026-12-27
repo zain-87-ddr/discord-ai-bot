@@ -18,6 +18,14 @@ Build an AI-focused Discord bot that serves regular members and provides separat
 - AI autonomy: confirmation is required before consequential actions are executed.
 - The final bot name is undecided.
 
+## Member conversation behavior
+- Members can start a conversation by mentioning the bot in a server channel; a `/chat` command is not required.
+- Members can continue a conversation by replying to one of the bot's previous messages, with the relevant conversation context preserved.
+- Default response destination: reply in the same public server channel where the member spoke.
+- DM override: if the member's message ends with `dm` as a separate final word, send the AI response to that member by direct message instead of posting the response in the public channel. Remove the trailing `dm` marker before sending the actual question to the AI.
+- If the bot cannot send the direct message (for example, the member's DM settings prevent it), send a brief notice in the original server channel that the DM could not be delivered.
+- Message Content Intent must be enabled and configured because the bot needs to read message text and detect mentions, replies, and the trailing `dm` marker.
+
 ## Product boundaries
 - Do not rebuild moderation, tickets, welcome systems, or other traditional server-management features already provided by the user's existing bot.
 - The exact feature list for senior staff and junior staff is still to be defined.
