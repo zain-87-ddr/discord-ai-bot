@@ -29,3 +29,17 @@ test("does not classify unrelated messages as server setup", () => {
     assert.equal(isServerManagementRequest(prompt), false, prompt);
   }
 });
+
+test("recognizes requests to publish bilingual server rules", async () => {
+  const { isServerRulesRequest } = await import("../dist/discord/server-manager.js");
+  for (const prompt of [
+    "ابعت قوانين هنا للسيرفر تكون محترمه عربي و انجليزي و مش معقده و العقوبات للقوانين حسب شده الشيء",
+    "اكتب قوانين السيرفر بالعربي والانجليزي",
+    "Post the server rules here",
+  ]) assert.equal(isServerRulesRequest(prompt), true, prompt);
+});
+
+test("does not classify a general question about rules as a publish request", async () => {
+  const { isServerRulesRequest } = await import("../dist/discord/server-manager.js");
+  assert.equal(isServerRulesRequest("ايه اهم قوانين السيرفر؟"), false);
+});
