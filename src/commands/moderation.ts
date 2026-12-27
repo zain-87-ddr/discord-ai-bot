@@ -225,10 +225,10 @@ export async function handleModerationInteraction(i: ChatInputCommandInteraction
       }
       const user = i.options.getUser("member", true);
       const records = await getWarningRecords(i.guild.id, user.id);
-      const details = records.slice().reverse().map((warning, index) =>
-        `**#${records.length - index}** • <t:${Math.floor(warning.issuedAt / 1000)}:F>\n${t("بواسطة", "By")}: ${warning.moderatorId === "legacy" ? "Legacy" : `<@${warning.moderatorId}>`}\n${t("السبب", "Reason")}: ${warning.reason || "—"}`
+      const details = records.slice(-10).reverse().map((warning, index) =>
+        `**#${records.length - index} • ${warning.status.toUpperCase()}** • <t:${Math.floor(warning.issuedAt / 1000)}:F>\n${t("بواسطة", "By")}: ${warning.moderatorId === "legacy" ? "Legacy" : `<@${warning.moderatorId}>`}\n${t("السبب", "Reason")}: ${warning.reason || "—"}`
       ).join("\n\n");
-      await i.reply(v2Components(`## 📋 ${t("سجل التحذيرات", "Warning record")}\n${t("العضو", "Member")}: <@${user.id}>\n${t("عدد التحذيرات", "Warnings")}: **${records.length}/9**\n\n${details || t("لا توجد تحذيرات نشطة.", "No active warnings.")}`));
+      await i.reply(v2Components(`## 📋 ${t("سجل التحذيرات", "Warning record")}\n${t("العضو", "Member")}: <@${user.id}>\n${t("عدد التحذيرات", "Warnings")}: **${records.filter((warning) => warning.status === "active").length}/9**\n\n${details || t("لا توجد تحذيرات نشطة.", "No active warnings.")}`));
       return true;
     }
 
