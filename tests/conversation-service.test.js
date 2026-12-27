@@ -121,14 +121,23 @@ test("does not store an empty provider response", async () => {
   }), []);
 });
 
-test("rejects requests that do not originate in a server", async () => {
-  const { request } = createRequest({ guildId: null });
+test("supports direct-message conversations with an isolated DM history scope", async () => {
+  const { request, deliveries } = createRequest({ guildId: null, channelId: "dm-channel-1" });
+  const contextStore = new ConversationContextStore();
 
-  await assert.rejects(
-    handleConversationRequest(request, {
-      contextStore: new ConversationContextStore(),
-      provider: { generateReply: async () => "reply" },
-    }),
-    /originate in a server/,
-  );
+  await handleConversationRequest(request, {
+    contextStore,
+    provider: { generateReply: async () => "I can help with that." },
+  });
+
+  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries[0].type, "channel");
+  assert.deepEqual(contextStore.getMessages({
+    guildId: "direct-messages",
+    channelId: "dm-channel-1",
+    userId: "user-1",
+  }), [
+    { role: "user", content: "مرحبا" },
+    { role: "assistant", content: "I can help with that." },
+  ]);
 });
