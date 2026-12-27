@@ -3,7 +3,8 @@ import {
   ChannelType,
   PermissionFlagsBits,
 } from "discord.js";
-import { hasBotPermission } from "../permissions/permissions.ts";
+import { resolveAdminTier } from "../permissions/role-access.ts";
+import type { RoleConfigStore } from "../storage/role-config-store.ts";
 import { addWarning, getWarningCount, removeWarning, resetWarnings } from "../warnings/store.ts";
 import { canManageMemberByHierarchy } from "../moderation/hierarchy.ts";
 
@@ -73,12 +74,9 @@ function contextFor(message): string {
   ].join("\n");
 }
 
-function requirePermission(message, botPermission, discordPermission) {
+function requirePermission(message, discordPermission) {
   if (!message.member.permissions.has(discordPermission)) {
     throw new Error("مش معاك صلاحية Discord المطلوبة لتنفيذ الطلب ده.");
-  }
-  if (botPermission && !hasBotPermission(message.guild.id, message.member, botPermission)) {
-    throw new Error("الرتبة بتاعتك مش مفعّل لها الإذن ده في Permission Manager.");
   }
   const bot = message.guild.members.me;
   if (!bot?.permissions.has(discordPermission)) {
@@ -86,12 +84,22 @@ function requirePermission(message, botPermission, discordPermission) {
   }
 }
 
-export async function handleAIActionRequest(message, provider, prompt): Promise<boolean> {
+export async function handleAIActionRequest(message, provider, prompt, roleConfigStore: RoleConfigStore): Promise<boolean> {
   if (!message.guild || !message.member || !provider?.generateActionPlan) return false;
   const plan = await provider.generateActionPlan(prompt, contextFor(message));
   if (!plan || plan.action === "none") {
     if (plan?.reply) await message.reply({ content: plan.reply, allowedMentions: { repliedUser: false } });
     return Boolean(plan?.reply);
+  }
+
+  const tier = resolveAdminTier(message.member, roleConfigStore);
+  const staffActions = new Set(["lock_channel", "unlock_channel", "nickname", "warn", "unwarn", "timeout", "untimeout", "say"]);
+  if (tier === "none" || (tier === "staff" && !staffActions.has(plan.action))) {
+    await message.reply({ content: tier === "none"
+      ? "أقدر أجاوب على أسئلتك وأشرحلك تعمل إيه، لكن تنفيذ الأوامر الإدارية متاح للإدارة فقط."
+      : "الطلب ده متاح للإدارة العليا فقط. تقدر تستخدم صلاحيات الإدارة القليلة المسموح بها ليك.",
+      allowedMentions: { repliedUser: false } });
+    return true;
   }
 
   const reason = (typeof plan.reason === "string" && plan.reason.trim()) ? plan.reason.trim().slice(0, 500) : "Requested through the AI assistant";
@@ -102,7 +110,7 @@ export async function handleAIActionRequest(message, provider, prompt): Promise<
     switch (plan.action) {
       case "lock_channel":
       case "unlock_channel": {
-        requirePermission(message, plan.action === "lock_channel" ? "channels.lock" : "channels.unlock", PermissionFlagsBits.ManageChannels);
+        requirePermission(message, PermissionFlagsBits.ManageChannels);
         if (!channel?.permissionOverwrites || !channel.isTextBased()) throw new Error("مش قادر أحدد قناة نصية صالحة. اعمل منشن للقناة أو وضّح اسمها.");
         await channel.permissionOverwrites.edit(message.guild.roles.everyone, {
           SendMessages: plan.action === "lock_channel" ? false : null,
@@ -111,7 +119,7 @@ export async function handleAIActionRequest(message, provider, prompt): Promise<
         return true;
       }
       case "nickname": {
-        requirePermission(message, "members.nickname", PermissionFlagsBits.ManageNicknames);
+        requirePermission(message, PermissionFlagsBits.ManageNicknames);
         if (!target) throw new Error("مش قادر أحدد العضو. اعمله منشن أو اكتب اسمه بشكل واضح.");
         if (!plan.value?.trim() || plan.value.trim().length > 32) throw new Error("اكتب الاسم الجديد، ويكون 32 حرف أو أقل.");
         if (!canManageMemberByHierarchy(message.member, target) || target.roles.highest.position >= message.guild.members.me.roles.highest.position) throw new Error("ترتيب الرتب لا يسمح بتغيير اسم العضو ده.");
@@ -128,7 +136,7 @@ export async function handleAIActionRequest(message, provider, prompt): Promise<
         if (!canManageMemberByHierarchy(message.member, target)) throw new Error("مش مسموح لك تتخذ إجراء على العضو ده بسبب ترتيب الرتب.");
         if (target.roles.highest.position >= message.guild.members.me.roles.highest.position) throw new Error("رتبة العضو أعلى من رتبة البوت أو مساوية لها.");
         if (plan.action === "warn") {
-          requirePermission(message, "moderation.warn", PermissionFlagsBits.ModerateMembers);
+          requirePermission(message, PermissionFlagsBits.ModerateMembers);
           const count = await addWarning(message.guild.id, target.id);
           if (count >= 3) {
             await target.timeout(30 * 60_000, "Reached three active warnings");
@@ -140,13 +148,13 @@ export async function handleAIActionRequest(message, provider, prompt): Promise<
           return true;
         }
         if (plan.action === "unwarn") {
-          requirePermission(message, "moderation.unwarn", PermissionFlagsBits.ModerateMembers);
+          requirePermission(message, PermissionFlagsBits.ModerateMembers);
           const count = await removeWarning(message.guild.id, target.id);
           await message.reply({ content: count ? `تم إزالة تحذير من ${target}. المتبقي: ${count}/3.` : `مفيش تحذيرات نشطة لـ ${target}.`, allowedMentions: { repliedUser: false } });
           return true;
         }
         if (plan.action === "timeout") {
-          requirePermission(message, "moderation.timeout", PermissionFlagsBits.ModerateMembers);
+          requirePermission(message, PermissionFlagsBits.ModerateMembers);
           const minutes = Number(plan.minutes);
           if (!Number.isInteger(minutes) || minutes < 1 || minutes > 40320) throw new Error("حدد مدة تايم أوت من دقيقة إلى 28 يوم.");
           await target.timeout(minutes * 60_000, reason);
@@ -154,19 +162,19 @@ export async function handleAIActionRequest(message, provider, prompt): Promise<
           return true;
         }
         if (plan.action === "untimeout") {
-          requirePermission(message, "moderation.untimeout", PermissionFlagsBits.ModerateMembers);
+          requirePermission(message, PermissionFlagsBits.ModerateMembers);
           await target.timeout(null, reason);
           await message.reply({ content: `تم إزالة التايم أوت عن ${target}.`, allowedMentions: { repliedUser: false } });
           return true;
         }
-        requirePermission(message, "moderation.ban", PermissionFlagsBits.BanMembers);
+        requirePermission(message, PermissionFlagsBits.BanMembers);
         await target.ban({ reason });
         await message.reply({ content: `تم حظر ${target.user.tag}.`, allowedMentions: { repliedUser: false } });
         return true;
       }
       case "give_role":
       case "remove_role": {
-        requirePermission(message, plan.action === "give_role" ? "roles.give" : "roles.remove", PermissionFlagsBits.ManageRoles);
+        requirePermission(message, PermissionFlagsBits.ManageRoles);
         if (!target) throw new Error("مش قادر أحدد العضو. اعمله منشن أو اكتب اسمه بوضوح.");
         if (!canManageMemberByHierarchy(message.member, target) || target.roles.highest.position >= message.guild.members.me.roles.highest.position) throw new Error("ترتيب الرتب لا يسمح بتعديل رتب العضو ده.");
         const role = resolveRole(message, plan.role);
@@ -177,8 +185,18 @@ export async function handleAIActionRequest(message, provider, prompt): Promise<
         await message.reply({ content: plan.action === "give_role" ? `تم إعطاء ${role} إلى ${target}.` : `تم إزالة ${role} من ${target}.`, allowedMentions: { repliedUser: false } });
         return true;
       }
+      case "say": {
+        requirePermission(message, PermissionFlagsBits.SendMessages);
+        const destination = channel ?? message.channel;
+        if (!destination.isTextBased() || !("send" in destination)) throw new Error("حدد قناة نصية لإرسال الرسالة.");
+        const content = typeof plan.value === "string" ? plan.value.trim() : "";
+        if (!content || content.length > 2000) throw new Error("اكتب الرسالة المطلوبة في حدود 2000 حرف.");
+        await destination.send({ content, allowedMentions: { parse: [] } });
+        await message.reply({ content: `تم إرسال الرسالة في <#${destination.id}>.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
       case "rename_channel": {
-        requirePermission(message, null, PermissionFlagsBits.ManageChannels);
+        requirePermission(message, PermissionFlagsBits.ManageChannels);
         if (!channel) throw new Error("مش قادر أحدد القناة.");
         if (!plan.value?.trim()) throw new Error("اكتب الاسم الجديد للقناة.");
         await channel.setName(plan.value.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 100), reason);
