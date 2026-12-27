@@ -98,7 +98,7 @@ export class CloudflareAIProvider implements AIProvider {
   async generateServerPlan(prompt: string): Promise<ServerPlan> {
     const systemPrompt = [
       "Convert the user's Discord server setup request into a JSON plan only.",
-      "Return exactly one JSON object with keys summary, roles, categories.",
+      "Return exactly one JSON object with keys summary, roles, categories, autoRole. autoRole is the exact role name to assign automatically to every new member, normally Member.",
       "roles is an array of {name, color?}; color must be a hex color like #5865F2.",
       "categories is an array of {name, channels}.",
       "Each channel is {name, type, topic?, visibleTo?}; type is text or voice; visibleTo is an array of exact role names created in roles.",
