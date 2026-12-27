@@ -13,15 +13,19 @@ import {
 
 const autoRoleMap = new Map<string, string>();
 
-export function setAutoRole(guild: Guild, role: Role): void {
+export async function setAutoRole(guild: Guild, role: Role): Promise<void> {
   autoRoleMap.set(guild.id, role.id);
 
-  void setAutoRoleRoleId(guild.id, role.id).catch((error) => {
+  try {
+    await setAutoRoleRoleId(guild.id, role.id);
+  } catch (error) {
+    if (autoRoleMap.get(guild.id) === role.id) autoRoleMap.delete(guild.id);
     console.error(
       `[AutoRole] Could not save the role for guild ${guild.id}:`,
       error,
     );
-  });
+    throw error;
+  }
 }
 
 export function removeAutoRole(guild: Guild): void {
