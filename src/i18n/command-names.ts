@@ -72,11 +72,13 @@ export const COMMAND_ALIASES = {
 export type CommandAliasKey = keyof typeof COMMAND_ALIASES;
 
 const EXTRA_COMMAND_ALIASES: Partial<Record<CommandAliasKey, Record<GuildLanguage, string[]>>> = {
-  timeout: { ar: ["تايم اوت"], en: ["timeout"] },
-  removeWarn: { ar: ["إزالة تحذير", "ازالة تحذير"], en: ["unwarn"] },
-  removeTimeout: { ar: ["إزالة تايم", "ازالة تايم"], en: ["untimeout"] },
+  timeout: { ar: ["تايم اوت"], en: ["timeout", "timeout"] },
+  removeWarn: { ar: ["إزالة تحذير", "ازالة تحذير"], en: ["unwarn", "remove-warn"] },
+  removeTimeout: { ar: ["إزالة تايم", "ازالة تايم"], en: ["untimeout", "remove-timeout"] },
+  warn: { ar: ["تحذير"], en: ["warning"] },
+  ban: { ar: ["حظر"], en: [] },
+  unban: { ar: ["إلغاء بان", "الغاء بان"], en: ["pardon"] },
 };
-
 function isCommandAliasKey(
   value: string,
 ): value is CommandAliasKey {
@@ -115,43 +117,39 @@ export async function getLocalizedCommandRemainder(
   commandOrArabic: CommandAliasKey | string,
   englishCommand?: string,
 ): Promise<string | null> {
-  const language = await getGuildLanguageOrDefault(guildId);
+  await getGuildLanguageOrDefault(guildId);
 
-  let aliases: Record<GuildLanguage, string>;
-
-  if (
-    englishCommand === undefined &&
-    isCommandAliasKey(commandOrArabic)
-  ) {
-    aliases = COMMAND_ALIASES[commandOrArabic];
+  let candidates: string[];
+  if (englishCommand === undefined && isCommandAliasKey(commandOrArabic)) {
+    const aliases = COMMAND_ALIASES[commandOrArabic];
+    const extras = EXTRA_COMMAND_ALIASES[commandOrArabic];
+    candidates = [
+      aliases.ar,
+      aliases.en,
+      ...(extras?.ar ?? []),
+      ...(extras?.en ?? []),
+    ];
   } else if (englishCommand !== undefined) {
-    aliases = {
-      ar: commandOrArabic,
-      en: englishCommand,
-    };
+    candidates = [commandOrArabic, englishCommand];
   } else {
     return null;
   }
 
-  const activeCommands = [
-    aliases[language],
-    ...(englishCommand === undefined && isCommandAliasKey(commandOrArabic)
-      ? EXTRA_COMMAND_ALIASES[commandOrArabic]?.[language] ?? []
-      : []),
-  ];
-
+  // Accept the legacy aliases in either server language. The server language
+  // controls response text, not whether a moderator can invoke a command.
   const normalizedContent = content.trimStart();
-  for (const activeCommand of activeCommands) {
-    if (normalizedContent.length < activeCommand.length) continue;
-    const typedCommand = normalizedContent.slice(0, activeCommand.length);
-    const matches = language === "en"
-      ? typedCommand.toLowerCase() === activeCommand.toLowerCase()
-      : typedCommand === activeCommand;
-    if (!matches) continue;
+  const variants = [normalizedContent];
+  if (/^[!?.-]/u.test(normalizedContent)) {
+    variants.push(normalizedContent.slice(1).trimStart());
+  }
 
-    const remainder = normalizedContent.slice(activeCommand.length);
-    if (remainder.length > 0 && !/^\s/u.test(remainder)) continue;
-    return remainder.trim();
+  for (const variant of variants) {
+    for (const alias of [...new Set(candidates)].sort((a, b) => b.length - a.length)) {
+      if (!variant.slice(0, alias.length).toLocaleLowerCase().startsWith(alias.toLocaleLowerCase())) continue;
+      const remainder = variant.slice(alias.length);
+      if (remainder.length > 0 && !/^\\s/u.test(remainder)) continue;
+      return remainder.trim();
+    }
   }
 
   return null;
