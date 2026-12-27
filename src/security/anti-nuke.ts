@@ -1,8 +1,9 @@
 import { AuditLogEvent, Events, PermissionFlagsBits, type Client, type Guild, type GuildMember } from "discord.js";
 
 const WINDOW_MS = 10_000;
+const BAN_WINDOW_MS = 3 * 60_000;
 const ENFORCEMENT_COOLDOWN_MS = 60_000;
-const BAN_BURST_LIMIT = 6;
+const BAN_BURST_LIMIT = 4;
 const CHANNEL_DELETE_LIMIT = 3;
 const ROLE_DELETE_LIMIT = 3;
 const COMBINED_DESTRUCTIVE_LIMIT = 5;
@@ -33,8 +34,8 @@ function classifyAction(action: AuditLogEvent): ActionBucket[] {
   }
 }
 
-function addToWindow(key: string, now: number): number {
-  const recent = (actionBuckets.get(key) ?? []).filter((time) => now - time <= WINDOW_MS);
+function addToWindow(key: string, now: number, windowMs = WINDOW_MS): number {
+  const recent = (actionBuckets.get(key) ?? []).filter((time) => now - time <= windowMs);
   recent.push(now);
   actionBuckets.set(key, recent);
   return recent.length;
@@ -115,7 +116,7 @@ export function registerAntiNuke(client: Client): void {
       const now = Date.now();
       const counts = new Map<ActionBucket, number>();
       for (const bucket of buckets) {
-        counts.set(bucket, addToWindow(`${guild.id}:${executorId}:${bucket}`, now));
+        counts.set(bucket, addToWindow(`${guild.id}:${executorId}:${bucket}`, now, bucket === "ban" ? BAN_WINDOW_MS : WINDOW_MS));
       }
 
       const banCount = counts.get("ban") ?? 0;
@@ -124,7 +125,7 @@ export function registerAntiNuke(client: Client): void {
       const destructiveCount = counts.get("destructive") ?? 0;
 
       let reason: string | null = null;
-      if (banCount >= BAN_BURST_LIMIT) reason = `حظر ${banCount} أعضاء خلال ${WINDOW_MS / 1000} ثوانٍ`;
+      if (banCount >= BAN_BURST_LIMIT) reason = `حظر ${banCount} أعضاء خلال ${BAN_WINDOW_MS / 60_000} دقائق`;
       else if (channelDeleteCount >= CHANNEL_DELETE_LIMIT) reason = `حذف ${channelDeleteCount} قنوات خلال ${WINDOW_MS / 1000} ثوانٍ`;
       else if (roleDeleteCount >= ROLE_DELETE_LIMIT) reason = `حذف ${roleDeleteCount} رولات خلال ${WINDOW_MS / 1000} ثوانٍ`;
       else if (destructiveCount >= COMBINED_DESTRUCTIVE_LIMIT) reason = `تنفيذ ${destructiveCount} إجراءات تدميرية خلال ${WINDOW_MS / 1000} ثوانٍ`;
