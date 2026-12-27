@@ -65,6 +65,9 @@ const aiProvider = createCloudflareAIProvider();
 const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, welcomeSystemCommand, ticketPanelEditCommand];
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildModeration], partials: [Partials.Channel] });
+// The bot registers separate message handlers for its independent feature modules.
+// Keep a finite listener limit above the current intentional count to avoid a false-positive warning.
+client.setMaxListeners(20);
 installEmbedPolicy(client);
 registerTicketPanelFlow(client);
 registerWarningSystem(client);
