@@ -10,6 +10,7 @@ import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { addWarning, getWarningCount, getWarningRecords, removeWarning, resetWarnings } from "../warnings/store.ts";
 import { sendWarnLog, sendMaxWarningLog } from "../logs/index.ts";
 import { getWarningAction, WARNING_TIMEOUT_MS } from "../warnings/policy.ts";
+import { sendModerationNotice } from "../moderation/dm.ts";
 
 type ModerationPermission =
   | "moderation.warn"
@@ -143,6 +144,11 @@ export async function handleModerationInteraction(i: ChatInputCommandInteraction
         await pair.target.timeout(WARNING_TIMEOUT_MS, `Reached ${count} cumulative warnings`);
         action = t("تم تطبيق تايم أوت لمدة 30 دقيقة. التحذيرات لم يتم تصفيرها.", "A 30-minute timeout was applied. Warnings were not reset.");
       }
+      if (warningAction === "ban") {
+        await sendModerationNotice(pair.target.user, i.guild, { kind: "ban", reason, count }, language);
+      } else {
+        await sendModerationNotice(pair.target.user, i.guild, { kind: "warn", reason, count, timeoutApplied: warningAction === "timeout" }, language);
+      }
       await sendWarnLog(i.guild, pair.target.user.username, pair.target.toString(), pair.target.id, pair.actor.toString(), reason, count);
       const text = `## ⚠️ ${t("تم تسجيل تحذير", "Warning recorded")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("السبب", "Reason")}: ${reason}\n${t("عدد التحذيرات", "Warnings")}: **${count}/9**${action ? `\n${t("الإجراء", "Action")}: ${action}` : ""}`;
       await i.reply(v2Components(text));
@@ -165,6 +171,7 @@ export async function handleModerationInteraction(i: ChatInputCommandInteraction
       const minutes = i.options.getInteger("minutes", true);
       const reason = i.options.getString("reason") || t("لم يتم تحديد سبب", "No reason provided");
       await pair.target.timeout(minutes * 60 * 1000, reason);
+      await sendModerationNotice(pair.target.user, i.guild, { kind: "timeout", reason, duration: `${minutes} ${t("دقيقة", "minutes")}` }, language);
       await i.reply(v2Components(`## ⏱️ ${t("تم تطبيق تايم أوت", "Timeout applied")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("المدة", "Duration")}: **${minutes} ${t("دقيقة", "minutes")}**\n${t("السبب", "Reason")}: ${reason}`));
       return true;
     }
@@ -189,6 +196,7 @@ export async function handleModerationInteraction(i: ChatInputCommandInteraction
       if (!pair) return true;
       const reason = i.options.getString("reason") || t("لم يتم تحديد سبب", "No reason provided");
       await pair.target.ban({ reason });
+      await sendModerationNotice(pair.target.user, i.guild, { kind: "ban", reason }, language);
       await i.reply(v2Components(`## 🔨 ${t("تم حظر العضو", "Member banned")}\n${t("العضو", "Member")}: **${pair.target.user.tag}**\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("السبب", "Reason")}: ${reason}`));
       return true;
     }
