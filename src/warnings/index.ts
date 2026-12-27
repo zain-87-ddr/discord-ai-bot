@@ -76,28 +76,33 @@ async function handleWarn(message: Message) {
   if (!await authorizeWarningCommand(message)) return;
   const remainder = await getLocalizedCommandRemainder(message.guild.id, message.content, "warn");
   if (remainder === null) return;
-  const { target, reason } = await resolveTarget(message, remainder);
-  if (!target) {
-    await reply(message, "استخدم الأمر بالمنشن أو بالرد على رسالة العضو، واكتب السبب بعد المنشن أو بعد الأمر.");
-    return;
-  }
-  if (!reason) {
-    await reply(message, "اكتب سبب التحذير بعد منشن العضو أو بعد الأمر عند الرد على رسالته.");
-    return;
-  }
-  if (!canModerate(message.member, target)) {
-    await reply(message, "🚫 لا يمكنك تحذير نفسك أو عضو رتبته أعلى منك أو مساوية لك أو مالك السيرفر.");
-    return;
+
+  const targets: GuildMember[] = [];
+  let remaining = remainder.trim();
+  const seen = new Set<string>();
+  while (true) {
+    const match = remaining.match(/^<@!?(\d+)>\s*/);
+    if (!match) break;
+    remaining = remaining.slice(match[0].length);
+    if (!seen.has(match[1])) {
+      seen.add(match[1]);
+      const member = await message.guild.members.fetch(match[1]).catch(() => null);
+      if (member) targets.push(member);
+    }
   }
 
-  const botMember = message.guild.members.me ?? await message.guild.members.fetchMe();
-  const currentCount = await getWarningCount(message.guild.id, target.id);
-  const nextCount = Math.min(MAX_WARNINGS, currentCount + 1);
-  if (target.id === message.client.user?.id ||
-      botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0 ||
-      !botMember.permissions.has(PermissionFlagsBits.ModerateMembers) ||
-      (nextCount === MAX_WARNINGS && !botMember.permissions.has(PermissionFlagsBits.BanMembers))) {
-    await reply(message, "البوت محتاج صلاحيات Moderate Members وBan Members عند التحذير التاسع، ولازم رتبته تكون أعلى من العضو.");
+  if (!targets.length) {
+    const resolved = await resolveTarget(message, remainder);
+    if (resolved.target) targets.push(resolved.target);
+    if (!remaining || !targets.length) {
+      await reply(message, "استخدم الأمر بالمنشن أو بالرد على رسالة العضو، واكتب السبب بعد المنشنات.");
+      return;
+    }
+    remaining = resolved.reason;
+  }
+  const reason = remaining.trim();
+  if (!reason) {
+    await reply(message, "اكتب سبب التحذير بعد كل المنشنات. مثال: warn @عضو1 @عضو2 إزعاج في الشات");
     return;
   }
   if (!message.channel.isSendable()) {
@@ -105,41 +110,52 @@ async function handleWarn(message: Message) {
     return;
   }
 
-  const count = await addWarning(message.guild.id, target.id, message.author.id, reason);
-  let action: string | undefined;
-  const warningAction = getWarningAction(count);
-  if (warningAction === "ban") {
-    await target.ban({ reason: "Reached nine cumulative warnings within the four-day warning window." });
-    action = "ban";
-  } else if (warningAction === "timeout") {
-    await target.timeout(WARNING_TIMEOUT_MS, `Reached ${count} cumulative warnings`);
-    action = "timeout";
-  }
-
+  const botMember = message.guild.members.me ?? await message.guild.members.fetchMe();
   const language = await getGuildTextLanguage(message.guild.id);
-  if (action === "ban") {
-    await sendModerationNotice(target.user, message.guild, { kind: "ban", reason, count }, language);
-  } else {
-    await sendModerationNotice(target.user, message.guild, { kind: "warn", reason, count, timeoutApplied: action === "timeout" }, language);
+  const results: string[] = [];
+  for (const target of targets) {
+    try {
+      if (!canModerate(message.member, target)) {
+        results.push(`❌ ${target}: لا يمكنك تحذير نفسك أو عضو رتبته أعلى منك أو مساوية لك أو مالك السيرفر.`);
+        continue;
+      }
+      const currentCount = await getWarningCount(message.guild.id, target.id);
+      const nextCount = Math.min(MAX_WARNINGS, currentCount + 1);
+      if (target.id === message.client.user?.id ||
+          botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0 ||
+          !botMember.permissions.has(PermissionFlagsBits.ModerateMembers) ||
+          (nextCount === MAX_WARNINGS && !botMember.permissions.has(PermissionFlagsBits.BanMembers))) {
+        results.push(`❌ ${target}: البوت لا يملك الصلاحيات أو ترتيب الرتب المناسب.`);
+        continue;
+      }
+
+      const count = await addWarning(message.guild.id, target.id, message.author.id, reason);
+      const warningAction = getWarningAction(count);
+      let action: string | undefined;
+      if (warningAction === "ban") {
+        await target.ban({ reason: "Reached nine cumulative warnings within the four-day warning window." });
+        action = "ban";
+        await sendModerationNotice(target.user, message.guild, { kind: "ban", reason, count }, language);
+        await sendMaxWarningLog(message.guild, target.user.username, target.toString(), target.id, message.author.toString());
+      } else {
+        if (warningAction === "timeout") {
+          await target.timeout(WARNING_TIMEOUT_MS, `Reached ${count} cumulative warnings`);
+          action = "timeout";
+        }
+        await sendModerationNotice(target.user, message.guild, { kind: "warn", reason, count, timeoutApplied: action === "timeout" }, language);
+      }
+      await sendWarnLog(message.guild, target.user.username, target.toString(), target.id, message.author.toString(), reason, count);
+      results.push(`${action === "ban" ? "🔨" : action === "timeout" ? "⏱️" : "⚠️"} ${target} — ${count}/${MAX_WARNINGS}${action === "ban" ? " (تم الحظر تلقائيًا)" : action === "timeout" ? " (تايم أوت 30 دقيقة)" : " (تم التحذير)"}`);
+    } catch (error) {
+      console.error(`Bulk warn failed for ${target.id}:`, error);
+      results.push(`❌ ${target}: فشل التنفيذ بسبب صلاحيات Discord أو خطأ من المنصة.`);
+    }
   }
 
-  await sendWarnLog(message.guild, target.user.username, target.toString(), target.id, message.author.toString(), reason, count);
-  if (action === "ban") {
-    await sendMaxWarningLog(message.guild, target.user.username, target.toString(), target.id, message.author.toString());
-  }
-  const embed = warningEmbed(target, message.member, reason, count, action);
-  if (language === "en") {
-    embed.setTitle(action === "ban" ? "🚨 Member banned after nine warnings" : action ? "⏱️ Warning recorded and timeout applied" : "⚠️ Warning recorded");
-    embed.setDescription("Warnings are cumulative and are not cleared by a timeout.");
-    embed.setFields(
-      { name: "Member", value: target.toString(), inline: true },
-      { name: "Moderator", value: message.author.toString(), inline: true },
-      { name: "Warnings", value: `${count}/${MAX_WARNINGS}`, inline: true },
-      { name: "Reason", value: reason.slice(0, 1024) },
-      ...(action ? [{ name: "Action", value: action === "ban" ? "Automatic ban after 9 warnings" : "30-minute timeout after each 3 warnings" }] : []),
-    );
-  }
-  await message.channel.send({ content: target.toString(), embeds: [embed], allowedMentions: { users: [target.id] } });
+  await message.channel.send({
+    content: `**نتيجة التحذير الجماعي**\nالسبب: ${reason.slice(0, 500)}\n${results.join("\n")}`,
+    allowedMentions: { parse: [] },
+  });
 }
 
 async function handleWarns(message: Message) {
