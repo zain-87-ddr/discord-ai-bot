@@ -23,6 +23,8 @@ import type { BotCommand } from "../types/command.js";
 import {
   getEmbedStyle,
   saveEmbedStyle,
+  getPublishedEmbed,
+  savePublishedEmbed,
   DEFAULT_EMBED_SEPARATORS,
   type EmbedStyle,
   type EmbedTemplate,
@@ -74,6 +76,8 @@ type Draft = {
   guildEmojis: GuildEmojiOption[];
   pendingEmojiTarget?: EmojiTarget;
   templatePage: number;
+  targetChannelId?: string;
+  targetMessageId?: string;
 };
 
 type EditorInteraction =
@@ -804,7 +808,8 @@ function buildEditorModal(
 export const embedCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("embed")
-    .setDescription("Open the Gamblias embed editor.")
+    .setDescription("Open the Components V2 Embed Studio.")
+    .addStringOption((option) => option.setName("message_id").setDescription("Optional bot message ID to edit in place.").setRequired(false))
     .setDefaultMemberPermissions(
       PermissionFlagsBits.ManageGuild.toString(),
     ),
@@ -859,7 +864,18 @@ export const embedCommand: BotCommand = {
     }
 
     const draftId = interaction.id.slice(-12);
-    const template: EmbedTemplate = "warning";
+    const messageId = interaction.options.getString("message_id");
+    const published = messageId ? getPublishedEmbed(messageId) : undefined;
+
+    if (messageId && (!published || published.guildId !== interaction.guild.id)) {
+      await interaction.reply({
+        content: "مش لاقي رسالة منشورة من أنظمة البوت بالـID ده، أو الرسالة مش تابعة للسيرفر ده. الرسائل الجديدة اللي بيبعتها النظام بتتسجل تلقائيًا في Embed Studio.",
+        ephemeral: true,
+      });
+      return;
+    }
+
+    const template: EmbedTemplate = published?.template ?? "warning";
 
     const draft: Draft = {
       userId: interaction.user.id,
@@ -868,8 +884,9 @@ export const embedCommand: BotCommand = {
       language,
       guildEmojis,
       templatePage: 0,
+      ...(published ? { targetChannelId: published.channelId, targetMessageId: published.messageId } : {}),
       style: structuredClone(
-        getEmbedStyle(interaction.guild.id, template) ?? {},
+        published?.style ?? getEmbedStyle(interaction.guild.id, template) ?? {},
       ),
     };
 
@@ -1188,6 +1205,34 @@ export async function handleEmbedInteraction(
 
   if (interaction.isButton()) {
     if (prefix === "embed_save") {
+      if (draft.targetChannelId && draft.targetMessageId) {
+        try {
+          const channel = await interaction.client.channels.fetch(draft.targetChannelId);
+          if (!channel || !channel.isTextBased() || !("messages" in channel)) {
+            throw new Error("Target channel is not a text channel.");
+          }
+          const targetMessage = await channel.messages.fetch(draft.targetMessageId);
+          await targetMessage.edit({
+            components: [buildPreview(draft.style, draft)],
+            flags: MessageFlags.IsComponentsV2,
+          });
+          savePublishedEmbed({
+            guildId: draft.guildId,
+            channelId: draft.targetChannelId,
+            messageId: draft.targetMessageId,
+            template: draft.template,
+            style: structuredClone(draft.style),
+          });
+        } catch (error) {
+          console.error("Embed Studio could not update the selected message:", error);
+          await interaction.reply({
+            content: "فشل تحديث الرسالة الأصلية. اتأكد إن الرسالة لسه موجودة وإن البوت عنده صلاحية تعديلها.",
+            ephemeral: true,
+          });
+          return true;
+        }
+      }
+
       saveEmbedStyle(
         draft.guildId,
         draft.template,
