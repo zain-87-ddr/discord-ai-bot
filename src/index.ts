@@ -25,6 +25,7 @@ import { setupTicketsCommand } from "./commands/setup-tickets.js";
 import { setupAutoRoleCommand } from "./commands/setup-autorole.js";
 import { permissionsCommand } from "./commands/permissions.js";
 import { welcomeCommand } from "./commands/welcome.js";
+import { welcomeSystemCommand, handleWelcomeSystemInteraction } from "./commands/welcome-system.js";
 import { ticketPanelEditCommand } from "./commands/ticket-panel-edit.js";
 import { handlePermissionsInteraction } from "./permissions/permissions.js";
 import { handleAutoRoleInteraction } from "./autorole/autorole-interactions.js";
@@ -60,7 +61,7 @@ const conversationRequestGuard = new ConversationRequestGuard();
 const conversationContextStore = new ConversationContextStore(20, process.env.DATABASE_PATH?.trim() || "./data/bot.sqlite");
 const aiProvider = createCloudflareAIProvider();
 
-const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, ticketPanelEditCommand];
+const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, welcomeSystemCommand, ticketPanelEditCommand];
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildModeration], partials: [Partials.Channel] });
 installEmbedPolicy(client);
@@ -147,6 +148,7 @@ client.once(Events.ClientReady, (readyClient) => {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    if (await handleWelcomeSystemInteraction(interaction)) return;
     if (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) {
       if (await handleEmbedInteraction(interaction)) return;
     }
