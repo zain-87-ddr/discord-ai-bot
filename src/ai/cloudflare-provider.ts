@@ -37,7 +37,7 @@ export class CloudflareAIProvider implements AIProvider {
           Authorization: `Bearer ${this.config.apiToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ messages, max_tokens: maxTokens, temperature: 0.2 }),
+        body: JSON.stringify({ messages, max_tokens: maxTokens, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } }),
         signal: AbortSignal.timeout(30_000),
       },
     );
@@ -47,7 +47,7 @@ export class CloudflareAIProvider implements AIProvider {
       throw new Error(`Cloudflare AI request failed (${response.status}): ${detail || "unknown provider error"}`);
     }
     const answer = (payload.result?.choices?.[0]?.message?.content ?? payload.result?.response ?? "").trim();
-    if (!answer) throw new Error("Cloudflare AI returned no text. Check the selected model's response format.");
+    if (!answer) {\n      const resultKeys = payload.result && typeof payload.result === "object" ? Object.keys(payload.result).join(", ") : "no result object";\n      throw new Error(`Cloudflare AI returned no text (HTTP ${response.status}; result fields: ${resultKeys}).`);\n    }
     return answer;
   }
 
