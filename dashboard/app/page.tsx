@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bell, Bot, Check, ChevronDown,
   CircleHelp, Clock3, Command, Crown, ExternalLink, FileText, Headphones,
@@ -32,7 +33,7 @@ function Toggle({ initial = false, label, detail }: { initial?: boolean; label: 
   return <div className="setting-row"><div className="setting-copy"><strong>{label}</strong>{detail && <span>{detail}</span>}</div><button className={`toggle ${enabled ? "on" : ""}`} onClick={() => setEnabled(v => !v)} aria-label={`Toggle ${label}`} aria-pressed={enabled}><i /></button></div>;
 }
 
-function Panel({ title, subtitle, icon: Icon, children, action }: { title: string; subtitle?: string; icon?: typeof Bot; children: React.ReactNode; action?: React.ReactNode }) {
+function Panel({ title, subtitle, icon: Icon, children, action }: { title: string; subtitle?: string; icon?: typeof Bot; children: ReactNode; action?: ReactNode }) {
   return <section className="panel"><div className="panel-heading"><div className="panel-title">{Icon && <span className="panel-icon"><Icon size={17}/></span>}<div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}</div></div>{action}</div>{children}</section>;
 }
 
