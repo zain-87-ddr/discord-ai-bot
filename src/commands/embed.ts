@@ -87,6 +87,43 @@ type EditorInteraction =
 
 const drafts = new Map<string, Draft>();
 
+function getTemplateSource(template: EmbedTemplate): string {
+  const sources: Partial<Record<EmbedTemplate, string>> = {
+    warning: "/warn",
+    "max-warning": "/warn",
+    timeout: "/timeout",
+    untimeout: "/untimeout",
+    ban: "/ban",
+    unban: "/unban",
+    clear: "/clear",
+    "role-add": "/role",
+    "role-remove": "/role",
+    lock: "/lock",
+    unlock: "/unlock",
+    nickname: "/nickname",
+    welcome: "/welcome",
+    automod: "AutoMod",
+    "log-ban": "Ban logs",
+    "log-timeout": "Timeout logs",
+    "log-warn": "Warning logs",
+    "log-clear": "Clear logs",
+    "log-automod": "AutoMod logs",
+    "log-member": "Member logs",
+    "log-message": "Message logs",
+    "log-voice": "Voice logs",
+    "log-ticket": "Ticket logs",
+    "log-channel": "Channel logs",
+    "log-nickname": "Nickname logs",
+    "log-role": "Role logs",
+    "ticket-panel": "/setup-tickets",
+    "ticket-open": "Ticket system",
+    "ticket-services": "Ticket system",
+    setup: "/setup",
+    system: "System messages",
+  };
+  return sources[template] ?? "Server system";
+}
+
 function tr(
   draft: Draft,
   key: EmbedEditorTextKey,
