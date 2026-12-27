@@ -10,6 +10,7 @@ import {
 import { handleRoleSetupInteraction, roleSetupCommands } from "./commands/role-setup.js";
 import { handlePingInteraction, pingCommand } from "./commands/ping.js";
 import { getConversationRequest } from "./discord/message-intake.js";
+import { ConversationRequestGuard } from "./discord/conversation-request-guard.js";
 import { RoleConfigStore } from "./storage/role-config-store.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
@@ -23,6 +24,7 @@ if (!token) {
 }
 
 const roleConfigStore = new RoleConfigStore();
+const conversationRequestGuard = new ConversationRequestGuard();
 
 const client = new Client({
   intents: [
@@ -65,6 +67,21 @@ client.on(Events.MessageCreate, async (message) => {
     const request = await getConversationRequest(message, botUser.id);
 
     if (!request) {
+      return;
+    }
+
+    const guardResult = conversationRequestGuard.check(
+      message.author.id,
+      request.prompt,
+    );
+
+    if (!guardResult.allowed) {
+      if (guardResult.reason === "too_long") {
+        await message.reply({
+          content: "الرسالة طويلة جدًا. اختصرها وحاول تاني.",
+          allowedMentions: { repliedUser: false },
+        });
+      }
       return;
     }
 
