@@ -13,6 +13,7 @@ import {
 
 import {
   applyEmbedStyle,
+  savePublishedEmbed,
 } from "./store.ts";
 
 import {
@@ -258,7 +259,9 @@ function installChannelSendPolicy(
     payload: any,
     ...args: any[]
   ) {
-    return originalSend.call(
+    const sourceEmbed = Array.isArray(payload?.embeds) ? payload.embeds[0] : undefined;
+    const metadata = sourceEmbed as (EmbedBuilder & { __gambliasTemplate?: string; __gambliasSnapshot?: any }) | undefined;
+    const result = originalSend.call(
       this,
       convertToComponentsV2(
         payload,
@@ -267,6 +270,20 @@ function installChannelSendPolicy(
       ),
       ...args,
     );
+    if (!metadata?.__gambliasTemplate || !metadata.__gambliasSnapshot) return result;
+    return Promise.resolve(result).then((message: any) => {
+      const guildId = this.guildId ?? this.guild?.id;
+      if (guildId && message?.id && message?.channelId) {
+        savePublishedEmbed({
+          guildId,
+          channelId: message.channelId,
+          messageId: message.id,
+          template: metadata.__gambliasTemplate,
+          style: metadata.__gambliasSnapshot,
+        });
+      }
+      return message;
+    });
   };
 }
 
