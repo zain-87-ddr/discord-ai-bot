@@ -5,7 +5,7 @@ import {
 } from "discord.js";
 import { resolveAdminTier } from "../permissions/role-access.ts";
 import type { RoleConfigStore } from "../storage/role-config-store.ts";
-import { addWarning, getWarningCount, removeWarning } from "../warnings/store.ts";
+import { addWarning, getWarningCount, removeWarning, resetWarnings } from "../warnings/store.ts";
 import { getWarningAction, WARNING_TIMEOUT_MS } from "../warnings/policy.ts";
 import { sendModerationNotice } from "../moderation/dm.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
