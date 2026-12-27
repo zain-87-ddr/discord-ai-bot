@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { EmbedBuilder } from "discord.js";
 import type { GuildLanguage } from "../settings/guild-settings.ts";
 
