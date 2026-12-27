@@ -57,7 +57,7 @@ if (!token) throw new Error("DISCORD_TOKEN is missing. Add it to your hosting en
 const roleConfigStore = new RoleConfigStore();
 const tournamentStore = new TournamentStore();
 const conversationRequestGuard = new ConversationRequestGuard();
-const conversationContextStore = new ConversationContextStore();
+const conversationContextStore = new ConversationContextStore(20, process.env.DATABASE_PATH?.trim() || "./data/bot.sqlite");
 const aiProvider = createCloudflareAIProvider();
 
 const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, ticketPanelEditCommand];
@@ -245,6 +245,7 @@ const shutdown = (signal: string): void => {
   client.destroy();
   roleConfigStore.close();
   tournamentStore.close();
+  conversationContextStore.close();
 };
 process.once("SIGINT", () => shutdown("SIGINT"));
 process.once("SIGTERM", () => shutdown("SIGTERM"));
