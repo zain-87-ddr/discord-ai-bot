@@ -232,7 +232,7 @@ export async function handleServerPlanInteraction(interaction: ButtonInteraction
 
   try {
     const createdRoles = new Map<string, string>();
-    for (const existingRole of await guild.roles.fetch()) createdRoles.set(existingRole.name.toLowerCase(), existingRole.id);
+    for (const existingRole of (await guild.roles.fetch()).values()) createdRoles.set(existingRole.name.toLowerCase(), existingRole.id);
     for (const role of pending.plan.roles) {
       const created = await guild.roles.create({
         name: role.name,
