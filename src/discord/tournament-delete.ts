@@ -153,7 +153,7 @@ export async function handleTournamentDeleteInteraction(interaction: ButtonInter
   let deletedRoles = 0;
   const skipped: string[] = [];
   for (const channelId of item.channelIds) {
-    const channel = await guild.channels.fetch(channelId).catch(() => null);
+    const channel = await guild.channels.fetch(channelId).catch(() => null) as NonThreadGuildBasedChannel | null;
     if (!channel || !isDeletableChannel(channel)) { skipped.push(`قناة ${channelId}`); continue; }
     try {
       await channel.delete(`Old tournament cleanup approved by ${interaction.user.tag}`);
