@@ -23,7 +23,7 @@ A multi-server Discord bot combining conversational AI, tournament registration,
 - Server language setup for Arabic and English.
 - `/ping` latency command.
 
-## Main slash commands
+In Embed Studio, run `/embed` to edit a saved system template. To edit a tracked published bot message in place, run `/embed` with its `message_id`; the editor shows the originating command/system and updates that same message when saved. Messages sent before this tracking feature was deployed are not in the registry.\n\n## Main slash commands
 
 - `/ping`
 - `/setup`
