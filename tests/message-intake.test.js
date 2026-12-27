@@ -6,7 +6,7 @@ function createMessage(overrides = {}) {
   return {
     guildId: "guild-1",
     author: { id: "user-1", bot: false },
-    channelId: "channel-1",
+    channelId: "channel-1",\n    channel: { isDMBased: () => false },
     content: "hello <@bot-1>",
     mentions: { users: { has: (id) => id === "bot-1" } },
     reference: null,
