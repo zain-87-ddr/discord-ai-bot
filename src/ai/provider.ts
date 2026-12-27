@@ -22,7 +22,20 @@ export type ServerPlan = {
   categories: ServerPlanCategory[];
 };
 
+export type AIActionPlan = {
+  action: "none" | "lock_channel" | "unlock_channel" | "nickname" | "warn" | "unwarn" | "timeout" | "untimeout" | "ban" | "give_role" | "remove_role" | "rename_channel" | "create_channel";
+  target?: string;
+  channel?: string;
+  role?: string;
+  value?: string;
+  reason?: string;
+  minutes?: number;
+  channel_type?: "text" | "voice";
+  reply?: string;
+};
+
 export type AIProvider = {
   generateReply(input: AIReplyInput): Promise<string>;
   generateServerPlan?(prompt: string): Promise<ServerPlan>;
+  generateActionPlan?(prompt: string, context: string): Promise<AIActionPlan>;
 };
