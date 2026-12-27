@@ -11,7 +11,7 @@ function normalize(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase().replace(/[\s_\-]+/gu, " ").trim();
 }
 
-function resolveMember(message, target) {
+async function resolveMember(message, target) {
   if (!target) return message.mentions.members?.first() ?? null;
   const id = target.match(/^<@!?(\d{17,20})>$/)?.[1] ?? target.match(/\b(\d{17,20})\b/)?.[1];
   if (id) return message.guild.members.cache.get(id) ?? null;
@@ -19,7 +19,17 @@ function resolveMember(message, target) {
   const matches = message.guild.members.cache.filter(member =>
     [member.user.username, member.user.globalName, member.displayName].filter(Boolean).some(name => normalize(name) === key)
   );
-  return matches.size === 1 ? matches.first() : null;
+  if (matches.size === 1) return matches.first();
+  if (matches.size > 1) return null;
+  try {
+    const fetched = await message.guild.members.fetch({ query: target.replace(/^@/, ""), limit: 5 });
+    const exact = fetched.filter(member =>
+      [member.user.username, member.user.globalName, member.displayName].filter(Boolean).some(name => normalize(name) === key)
+    );
+    return exact.size === 1 ? exact.first() : null;
+  } catch {
+    return null;
+  }
 }
 
 function resolveChannel(message, target) {
@@ -85,7 +95,7 @@ export async function handleAIActionRequest(message, provider, prompt): Promise<
   }
 
   const reason = (typeof plan.reason === "string" && plan.reason.trim()) ? plan.reason.trim().slice(0, 500) : "Requested through the AI assistant";
-  const target = resolveMember(message, plan.target);
+  const target = await resolveMember(message, plan.target);
   const channel = resolveChannel(message, plan.channel);
 
   try {
