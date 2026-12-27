@@ -2,6 +2,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { WARNING_WINDOW_MS } from "./policy.ts";
 
 export type StoredWarning = {
   issuedAt: number;
@@ -12,7 +13,7 @@ export type StoredWarning = {
 type WarningStore = Record<string, Record<string, StoredWarning[]>>;
 type StoreUpdate<T> = { result: T; changed: boolean };
 
-export const WARNING_DURATION_MS = 4 * 24 * 60 * 60 * 1000;
+export const WARNING_DURATION_MS = WARNING_WINDOW_MS;
 const dataPath = join(dirname(fileURLToPath(import.meta.url)), "../../data/warnings.json");
 let storePromise: Promise<WarningStore> | undefined;
 let operationQueue = Promise.resolve();
