@@ -11,6 +11,7 @@ import { setupAutoRoleCommand } from "./commands/setup-autorole.js";
 import { permissionsCommand } from "./commands/permissions.js";
 import { embedCommand } from "./commands/embed.js";
 import { welcomeCommand } from "./commands/welcome.js";
+import { welcomeSystemCommand } from "./commands/welcome-system.js";
 import { ticketPanelEditCommand } from "./commands/ticket-panel-edit.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
@@ -22,7 +23,7 @@ if (!token || !clientId) {
 }
 
 const rest = new REST({ version: "10" }).setToken(token);
-const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, ticketPanelEditCommand];
+const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, welcomeSystemCommand, ticketPanelEditCommand];
 const body = [...roleSetupCommands, pingCommand, ...tournamentCommands, ...moderationCommands, ...legacyCommands.map((command) => command.data)].map((command) => command.toJSON());
 
 if (guildId) {
