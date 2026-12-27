@@ -97,6 +97,7 @@ export type PublishedEmbedReference = {
   messageId: string;
   template: EmbedTemplate;
   style: EmbedStyle;
+  variables?: EmbedVariables;
 };
 
 type GuildStyles = Partial<Record<EmbedTemplate, EmbedStyle>>;
@@ -345,127 +346,82 @@ export function applyEmbedStyle(
   embed: import("discord.js").EmbedBuilder,
   variables: EmbedVariables = {},
 ): import("discord.js").EmbedBuilder {
-  const style = getEmbedStyle(guildId, template);
-
-  if (!style) {
-    return embed;
-  }
-
+  const configuredStyle = getEmbedStyle(guildId, template) ?? {};
+  const baseData = embed.toJSON();
   const resolvedVariables: EmbedVariables = {
     ...inferEmbedVariables(embed),
     ...variables,
   };
 
-  if (style.title !== undefined) {
-    embed.setTitle(
-      replaceEmbedVariables(
-        style.title,
-        resolvedVariables,
-      ) || null,
-    );
-  }
-
-  if (style.description !== undefined) {
-    embed.setDescription(
-      replaceEmbedVariables(
-        style.description,
-        resolvedVariables,
-      ) || null,
-    );
-  }
-
-  if (style.author !== undefined) {
-    embed.setAuthor(
-      style.author.name
-        ? {
-            name: replaceEmbedVariables(
-              style.author.name,
-              resolvedVariables,
-            ),
-            ...(style.author.url
-              ? { url: style.author.url }
-              : {}),
-            ...(style.author.iconURL
-              ? { iconURL: style.author.iconURL }
-              : {}),
-          }
-        : null,
-    );
-  }
-
-  if (style.footer !== undefined) {
-    embed.setFooter(
-      style.footer.text
-        ? {
-            text: replaceEmbedVariables(
-              style.footer.text,
-              resolvedVariables,
-            ),
-            ...(style.footer.iconURL
-              ? { iconURL: style.footer.iconURL }
-              : {}),
-          }
-        : null,
-    );
-  }
-
-  if (style.image !== undefined) {
-    embed.setImage(style.image || null);
-  }
-
-  if (style.thumbnail !== undefined) {
-    embed.setThumbnail(style.thumbnail || null);
-  }
-
-  if (style.color !== undefined) {
-    embed.setColor(style.color);
-  }
-
-  if (style.fields !== undefined) {
-    embed.setFields(
-      ...style.fields.map((field) => ({
-        name: replaceEmbedVariables(
-          field.name,
-          resolvedVariables,
-        ),
-        value: replaceEmbedVariables(
-          field.value,
-          resolvedVariables,
-        ),
-        inline: field.inline,
-      })),
-    );
-  }
-
-  if (style.timestamp === true) {
-    embed.setTimestamp();
-  } else if (style.timestamp === false) {
-    embed.setTimestamp(null);
-  }
-
-  (
-    embed as import("discord.js").EmbedBuilder & {
-      __gambliasSeparators?: EmbedSeparatorPosition[];
+  const preserveVariables = (value: string): string => {
+    const entries = Object.entries(resolvedVariables)
+      .filter((entry): entry is [string, string | number] =>
+        entry[1] !== undefined && entry[1] !== null && String(entry[1]).length > 0
+      )
+      .sort((a, b) => String(b[1]).length - String(a[1]).length);
+    let result = value;
+    for (const [key, rawValue] of entries) {
+      result = result.split(String(rawValue)).join(`{${key}}`);
     }
-  ).__gambliasSeparators = style.separators;
-
-  const embedData = embed.toJSON();
-  const snapshot: EmbedStyle = {
-    ...(embedData.title ? { title: embedData.title } : {}),
-    ...(embedData.description ? { description: embedData.description } : {}),
-    ...(embedData.author ? { author: { name: embedData.author.name, ...(embedData.author.url ? { url: embedData.author.url } : {}), ...(embedData.author.icon_url ? { iconURL: embedData.author.icon_url } : {}) } } : {}),
-    ...(embedData.footer ? { footer: { text: embedData.footer.text, ...(embedData.footer.icon_url ? { iconURL: embedData.footer.icon_url } : {}) } } : {}),
-    ...(embedData.image?.url ? { image: embedData.image.url } : {}),
-    ...(embedData.thumbnail?.url ? { thumbnail: embedData.thumbnail.url } : {}),
-    ...(typeof embedData.color === "number" ? { color: embedData.color } : {}),
-    ...(embedData.fields ? { fields: embedData.fields.map((field) => ({ name: field.name, value: field.value, inline: Boolean(field.inline) })) } : {}),
-    ...(embedData.timestamp ? { timestamp: true } : {}),
-    ...(style?.separators ? { separators: [...style.separators] } : {}),
+    return result;
   };
-  const metadata = embed as import("discord.js").EmbedBuilder & { __gambliasTemplate?: EmbedTemplate; __gambliasSnapshot?: EmbedStyle };
-  metadata.__gambliasTemplate = template;
-  metadata.__gambliasSnapshot = snapshot;
 
+  const baseStyle: EmbedStyle = {
+    ...(baseData.title ? { title: preserveVariables(baseData.title) } : {}),
+    ...(baseData.description ? { description: preserveVariables(baseData.description) } : {}),
+    ...(baseData.author ? { author: { name: preserveVariables(baseData.author.name), ...(baseData.author.url ? { url: baseData.author.url } : {}), ...(baseData.author.icon_url ? { iconURL: baseData.author.icon_url } : {}) } } : {}),
+    ...(baseData.footer ? { footer: { text: preserveVariables(baseData.footer.text), ...(baseData.footer.icon_url ? { iconURL: baseData.footer.icon_url } : {}) } } : {}),
+    ...(baseData.image?.url ? { image: baseData.image.url } : {}),
+    ...(baseData.thumbnail?.url ? { thumbnail: baseData.thumbnail.url } : {}),
+    ...(typeof baseData.color === "number" ? { color: baseData.color } : {}),
+    ...(baseData.fields ? { fields: baseData.fields.map((field) => ({ name: preserveVariables(field.name), value: preserveVariables(field.value), inline: Boolean(field.inline) })) } : {}),
+    ...(baseData.timestamp ? { timestamp: true } : {}),
+  };
+
+  // The editor receives the original template, not the already-resolved message.
+  // This keeps placeholders such as {member} and {reason} editable.
+  const snapshot: EmbedStyle = {
+    ...baseStyle,
+    ...structuredClone(configuredStyle),
+    ...(configuredStyle.separators ? { separators: [...configuredStyle.separators] } : {}),
+  };
+
+  if (configuredStyle.title !== undefined) {
+    embed.setTitle(replaceEmbedVariables(configuredStyle.title, resolvedVariables) || null);
+  }
+  if (configuredStyle.description !== undefined) {
+    embed.setDescription(replaceEmbedVariables(configuredStyle.description, resolvedVariables) || null);
+  }
+  if (configuredStyle.author !== undefined) {
+    embed.setAuthor(configuredStyle.author.name ? {
+      name: replaceEmbedVariables(configuredStyle.author.name, resolvedVariables),
+      ...(configuredStyle.author.url ? { url: configuredStyle.author.url } : {}),
+      ...(configuredStyle.author.iconURL ? { iconURL: configuredStyle.author.iconURL } : {}),
+    } : null);
+  }
+  if (configuredStyle.footer !== undefined) {
+    embed.setFooter(configuredStyle.footer.text ? {
+      text: replaceEmbedVariables(configuredStyle.footer.text, resolvedVariables),
+      ...(configuredStyle.footer.iconURL ? { iconURL: configuredStyle.footer.iconURL } : {}),
+    } : null);
+  }
+  if (configuredStyle.image !== undefined) embed.setImage(configuredStyle.image || null);
+  if (configuredStyle.thumbnail !== undefined) embed.setThumbnail(configuredStyle.thumbnail || null);
+  if (configuredStyle.color !== undefined) embed.setColor(configuredStyle.color);
+  if (configuredStyle.fields !== undefined) {
+    embed.setFields(...configuredStyle.fields.map((field) => ({
+      name: replaceEmbedVariables(field.name, resolvedVariables),
+      value: replaceEmbedVariables(field.value, resolvedVariables),
+      inline: field.inline,
+    })));
+  }
+  if (configuredStyle.timestamp === true) embed.setTimestamp();
+  else if (configuredStyle.timestamp === false) embed.setTimestamp(null);
+
+  (embed as any).__gambliasSeparators = snapshot.separators;
+  (embed as any).__gambliasTemplate = template;
+  (embed as any).__gambliasSnapshot = snapshot;
+  (embed as any).__gambliasVariables = resolvedVariables;
   return embed;
 }
 
