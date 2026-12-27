@@ -137,10 +137,10 @@ export async function initializeWarningStore() {
 
 export function addWarning(guildId: string, memberId: string, moderatorId = "unknown", reason = "") {
   return updateStore((store, now) => {
-    removeExpiredWarnings(store, now);
+    const expiredChanged = removeExpiredWarnings(store, now);
     const warnings = (store[guildId] ??= {})[memberId] ??= [];
     const activeCount = warnings.filter((warning) => warning.status === "active").length;
-    if (activeCount >= 9) return { result: 9, changed: false };
+    if (activeCount >= 9) return { result: 9, changed: expiredChanged };
     warnings.push({ issuedAt: now, moderatorId, reason: reason.slice(0, 1000), status: "active" });
     return { result: activeCount + 1, changed: true };
   });
