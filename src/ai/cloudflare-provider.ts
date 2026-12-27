@@ -1,4 +1,4 @@
-import type { AIProvider, AIReplyInput } from "./provider.js";
+import type { AIProvider, AIReplyInput, ServerPlan } from "./provider.js";
 
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const API_BASE = "https://api.cloudflare.com/client/v4";
@@ -8,9 +8,7 @@ type CloudflareResponse = {
   errors?: Array<{ message?: string }>;
   result?: {
     response?: string;
-    choices?: Array<{
-      message?: { content?: string | null };
-    }>;
+    choices?: Array<{ message?: { content?: string | null } }>;
   };
 };
 
@@ -30,16 +28,7 @@ export class CloudflareAIProvider implements AIProvider {
     this.model = config.model?.trim() || DEFAULT_MODEL;
   }
 
-  async generateReply(input: AIReplyInput): Promise<string> {
-    const systemPrompt = [
-      "You are a helpful Discord server assistant.",
-      "Reply naturally and clearly. Keep answers concise unless detail is needed.",
-      "If the user writes in Egyptian Arabic, reply in Egyptian Arabic.",
-      "If the user writes in English, reply in English.",
-      "Do not claim to be a human or to have personal experiences.",
-      "Follow safety rules and refuse dangerous or illegal requests.",
-    ].join(" ");
-
+  private async run(messages: Array<{ role: string; content: string }>, maxTokens: number): Promise<string> {
     const response = await fetch(
       `${API_BASE}/accounts/${encodeURIComponent(this.config.accountId)}/ai/run/${this.model}`,
       {
@@ -48,36 +37,56 @@ export class CloudflareAIProvider implements AIProvider {
           Authorization: `Bearer ${this.config.apiToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          messages: [
-            { role: "system", content: systemPrompt },
-            ...input.messages,
-          ],
-          max_tokens: 600,
-          temperature: 0.7,
-        }),
+        body: JSON.stringify({ messages, max_tokens: maxTokens, temperature: 0.2 }),
         signal: AbortSignal.timeout(30_000),
       },
     );
-
     const payload = await response.json() as CloudflareResponse;
     if (!response.ok || payload.success === false) {
       const detail = payload.errors?.map((error) => error.message).filter(Boolean).join("; ");
       throw new Error(`Cloudflare AI request failed (${response.status}): ${detail || "unknown provider error"}`);
     }
-
-    // Gemma's REST response uses the OpenAI-compatible choices shape.
-    // Keep result.response as a fallback for models using the older shape.
-    const answer = (
-      payload.result?.choices?.[0]?.message?.content ??
-      payload.result?.response ??
-      ""
-    ).trim();
-
-    if (!answer) {
-      throw new Error("Cloudflare AI returned no text. Check the selected model's response format.");
-    }
+    const answer = (payload.result?.choices?.[0]?.message?.content ?? payload.result?.response ?? "").trim();
+    if (!answer) throw new Error("Cloudflare AI returned no text. Check the selected model's response format.");
     return answer;
+  }
+
+  async generateReply(input: AIReplyInput): Promise<string> {
+    const systemPrompt = [
+      "You are a helpful Discord server assistant.",
+      "Reply naturally and clearly. Keep answers concise unless detail is needed.",
+      "If the user writes in Egyptian Arabic, reply in Egyptian Arabic.",
+      "If the user writes in English, reply in English.",
+      "Do not claim to be human or to have personal experiences.",
+      "Follow safety rules and refuse dangerous or illegal requests.",
+    ].join(" ");
+    return this.run([
+      { role: "system", content: systemPrompt },
+      ...input.messages,
+    ], 600);
+  }
+
+  async generateServerPlan(prompt: string): Promise<ServerPlan> {
+    const systemPrompt = [
+      "Convert the user's Discord server setup request into a JSON plan only.",
+      "Return exactly one JSON object with keys summary, roles, categories.",
+      "roles is an array of {name, color?}; color must be a hex color like #5865F2.",
+      "categories is an array of {name, channels}.",
+      "Each channel is {name, type, topic?, visibleTo?}; type is text or voice; visibleTo is an array of exact role names created in roles.",
+      "Use concise Discord-safe names. Do not include permissions, role IDs, user IDs, markdown, or explanations.",
+      "Never plan deletion, mass assignment, administrator permissions, webhooks, bans, kicks, or moderation actions.",
+      "Only include resources explicitly useful for the user's request. Maximum 8 roles, 6 categories, and 12 channels total.",
+      "For tournament requests, sensible defaults may include announcements, registration, rules, general chat, match rooms, and results, plus organizer and participant roles.",
+      "If the request is unclear or unrelated to server setup, return empty roles and categories and explain briefly in summary.",
+    ].join(" ");
+    const raw = await this.run([
+      { role: "system", content: systemPrompt },
+      { role: "user", content: prompt },
+    ], 900);
+    const json = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    const parsed: unknown = JSON.parse(json);
+    if (!parsed || typeof parsed !== "object") throw new Error("AI returned an invalid server plan.");
+    return parsed as ServerPlan;
   }
 }
 
@@ -86,12 +95,8 @@ export function createCloudflareAIProvider(
 ): CloudflareAIProvider | null {
   const accountId = env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const apiToken = env.CLOUDFLARE_API_TOKEN?.trim();
-
   if (!accountId && !apiToken) return null;
-  if (!accountId || !apiToken) {
-    throw new Error("Set both CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.");
-  }
-
+  if (!accountId || !apiToken) throw new Error("Set both CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.");
   return new CloudflareAIProvider({
     accountId,
     apiToken,
