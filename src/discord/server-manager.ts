@@ -95,6 +95,8 @@ function validatePlan(value: ServerPlan): ServerPlan {
     ...(typeof role?.color === "string" && /^#[0-9a-f]{6}$/i.test(role.color) ? { color: role.color } : {}),
   }));
   const roleNames = new Set(roles.map((role) => role.name.toLowerCase()));
+  if (new Set(roles.map((role) => role.name.toLowerCase())).size !== roles.length) throw new Error("The plan contains duplicate role names.");
+  if (new Set(value.categories.map((category) => String(category?.name ?? "").trim().toLowerCase())).size !== value.categories.length) throw new Error("The plan contains duplicate category names.");
   const categories = value.categories.map((category) => {
     if (!Array.isArray(category?.channels)) throw new Error("A category has invalid channels.");
     return {
@@ -151,10 +153,6 @@ export async function createServerPlanPreview(message: Message, provider: AIProv
     return true;
   });
   const categories = proposed.categories
-    .filter((category) => {
-      if (channelNames.has(category.name.trim().toLowerCase())) { skipped.push(`تصنيف ${category.name}`); return false; }
-      return true;
-    })
     .map((category) => ({
       ...category,
       channels: category.channels.filter((channel) => {
@@ -165,7 +163,7 @@ export async function createServerPlanPreview(message: Message, provider: AIProv
       }),
     }));
   const plan = { ...proposed, roles, categories, summary: proposed.summary };
-  const total = plan.roles.length + plan.categories.reduce((sum, category) => sum + category.channels.length + 1, 0);
+  const total = plan.roles.length + plan.categories.reduce((sum, category) => sum + category.channels.length + (channelNames.has(category.name.trim().toLowerCase()) ? 0 : 1), 0);
   if (total === 0) {
     const note = skipped.length ? ` العناصر دي موجودة بالفعل ومش هتتكرر: ${skipped.join("، ")}.` : "";
     await message.reply({ content: (plan.summary || "مفيش عناصر جديدة محتاجة إنشاء.") + note, allowedMentions: { repliedUser: false } });
@@ -234,6 +232,7 @@ export async function handleServerPlanInteraction(interaction: ButtonInteraction
 
   try {
     const createdRoles = new Map<string, string>();
+    for (const existingRole of await guild.roles.fetch()) createdRoles.set(existingRole.name.toLowerCase(), existingRole.id);
     for (const role of pending.plan.roles) {
       const created = await guild.roles.create({
         name: role.name,
@@ -256,16 +255,21 @@ export async function handleServerPlanInteraction(interaction: ButtonInteraction
         });
         createdRoles.set(autoRole.name.toLowerCase(), autoRole.id);
       }
-      setAutoRole(guild, autoRole);
+      await setAutoRole(guild, autoRole);
     }
 
+    let createdCategories = 0;
     let createdChannels = 0;
     for (const category of pending.plan.categories) {
-      const parent = await guild.channels.create({
-        name: category.name,
-        type: ChannelType.GuildCategory,
-        reason: `AI server setup requested by ${interaction.user.tag}`,
-      });
+      let parent = guild.channels.cache.find((channel) => channel.type === ChannelType.GuildCategory && channel.name.toLowerCase() === category.name.toLowerCase());
+      if (!parent) {
+        parent = await guild.channels.create({
+          name: category.name,
+          type: ChannelType.GuildCategory,
+          reason: `AI server setup requested by ${interaction.user.tag}`,
+        });
+        createdCategories += 1;
+      }
       for (const channel of category.channels) {
         const permissionOverwrites = channel.visibleTo?.length ? [
           { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
@@ -293,14 +297,16 @@ export async function handleServerPlanInteraction(interaction: ButtonInteraction
     }
     pendingPlans.delete(id!);
     await interaction.editReply({
-      content: `تم التنفيذ. اتعمل ${createdRoles.size} رول و${pending.plan.categories.length} تصنيف و${createdChannels} قناة. راجع ترتيب الرولات وصلاحياتها النهائية من إعدادات Discord.`,
+      content: `تم التنفيذ والتحقق من العناصر التي أنشأها Discord: ${pending.plan.roles.length} رول مخطط، ${createdCategories} تصنيف جديد، و${createdChannels} قناة جديدة. تم استخدام التصنيفات والرولات الموجودة بدل تكرارها.`,
       components: [],
     });
   } catch (error) {
     pendingPlans.delete(id!);
     const detail = error instanceof Error ? error.message.slice(0, 500) : "Unknown error";
+    const remainingRoles = pending.plan.roles.filter((role) => !guild.roles.cache.some((item) => item.name.toLowerCase() === role.name.toLowerCase())).length;
+    const remainingCategories = pending.plan.categories.filter((category) => !guild.channels.cache.some((item) => item.type === ChannelType.GuildCategory && item.name.toLowerCase() === category.name.toLowerCase())).length;
     await interaction.editReply({
-      content: `التنفيذ وقف بسبب خطأ: ${detail}\nممكن تكون بعض العناصر اتعملت قبل الخطأ؛ راجع السيرفر قبل إعادة المحاولة.`,
+      content: `التنفيذ توقف عند خطأ: ${detail}\nتم تنفيذ جزء من الخطة بالفعل. المتبقي حاليًا: ${remainingRoles} رولات و${remainingCategories} تصنيفات غير موجودة. تقدر تطلب استكمال الخطة بعد مراجعة السيرفر.`,
       components: [],
     });
   }
