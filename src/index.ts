@@ -9,6 +9,7 @@ import { TournamentStore } from "./storage/tournament-store.js";
 import { getConversationRequest } from "./discord/message-intake.js";
 import { ConversationRequestGuard } from "./discord/conversation-request-guard.js";
 import { handleConversationRequest } from "./ai/conversation-service.js";
+import { handleImageRequest } from "./ai/image-tools.js";
 import { handleAIActionRequest, isPotentialAIActionRequest } from "./ai/action-agent.js";
 import { ConversationContextStore } from "./ai/conversation-context.js";
 import { createCloudflareAIProvider } from "./ai/cloudflare-provider.js";
@@ -220,6 +221,11 @@ client.on(Events.MessageCreate, async (message) => {
       await message.reply({ content: "الـAI لسه مش متوصل. إعدادات الخدمة مش مكتملة.", allowedMentions: { repliedUser: false } });
       return;
     }
+    if (await handleImageRequest(request, {
+      accountId: process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "",
+      apiToken: process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "",
+      editingEnabled: process.env.CLOUDFLARE_IMAGE_EDITING_ENABLED?.trim().toLowerCase() === "true",
+    })) return;
     if (isServerRulesRequest(request.prompt)) {
       if (!message.member || resolveAdminTier(message.member, roleConfigStore) !== "upper") {
         await message.reply({ content: "نشر قوانين السيرفر الرسمية متاح للإدارة العليا فقط.", allowedMentions: { repliedUser: false } });
