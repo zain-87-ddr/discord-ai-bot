@@ -15,7 +15,7 @@ function normalize(value: string): string {
 /** Avoid a second model request for ordinary questions and coding chats. */
 export function isPotentialAIActionRequest(prompt: string): boolean {
   const text = normalize(prompt);
-  return /(?:^|\\s)(?:اقفل|افتح|اقفللي|افتحلي|امنع|اسمح|غير|غيّر|بدل|بدّل|عدل|عدّل|اعمل|اعملي|انشئ|أنشئ|ضيف|اضف|احذف|امسح|شيل|ادي|اسحب|حذر|حذّر|انذر|ابند|بند|اطرد|تايم اوت|timeout|ban|unban|warn|unwarn|kick|nickname|rename|create|delete|remove|add|give|lock|unlock|say)(?:\\s|$)|(?:رول|رولات|رتبة|رتب|قناة|قنوات|روم|رومات|عضو|العضو|شخص|مستخدم|السيرفر|server|channel|role|member|user)(?:\\s|$)/iu.test(text);
+  return /(?:^|\s)(?:اقفل|افتح|اقفللي|افتحلي|امنع|اسمح|غير|غيّر|بدل|بدّل|عدل|عدّل|اعمل|اعملي|انشئ|أنشئ|ضيف|اضف|احذف|امسح|شيل|ادي|اسحب|حذر|حذّر|انذر|ابند|بند|اطرد|تايم اوت|timeout|ban|unban|warn|unwarn|kick|nickname|rename|create|delete|remove|add|give|lock|unlock|say)(?:\s|$)|(?:رول|رولات|رتبة|رتب|قناة|قنوات|روم|رومات|عضو|العضو|شخص|مستخدم|السيرفر|server|channel|role|member|user)(?:\s|$)/iu.test(text);
 }
 
 
