@@ -47,6 +47,7 @@ import { registerAutoCleanupSystem } from "./cleanup/index.js";
 import { registerUndoSystem } from "./moderation/undo.js";
 import { sendMemberJoinLog, sendMemberLeaveLog, sendMessageDeleteLog, sendMessageEditLog, sendVoiceJoinLog, sendVoiceLeaveLog, sendVoiceMoveLog, sendChannelLog, sendRoleLog } from "./logs/index.js";
 import { sendWelcomeMessage } from "./welcome.js";
+import { registerAntiNuke } from "./security/anti-nuke.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
 const clientId = process.env.DISCORD_CLIENT_ID?.trim();
@@ -61,7 +62,7 @@ const aiProvider = createCloudflareAIProvider();
 
 const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, ticketPanelEditCommand];
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates], partials: [Partials.Channel] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildModeration], partials: [Partials.Channel] });
 installEmbedPolicy(client);
 registerTicketPanelFlow(client);
 registerWarningSystem(client);
@@ -78,6 +79,7 @@ registerAntiLink(client);
 registerAntiMassMention(client);
 registerAutoCleanupSystem(client);
 registerUndoSystem(client);
+registerAntiNuke(client, roleConfigStore);
 
 client.on(Events.GuildMemberAdd, async (member) => {
   try {
