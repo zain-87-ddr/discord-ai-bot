@@ -210,6 +210,15 @@ export async function handleAIActionRequest(message, provider, prompt, roleConfi
         await message.reply({ content: `تم تغيير اسم القناة إلى **${channel.name}**.`, allowedMentions: { repliedUser: false } });
         return true;
       }
+      case "create_role": {
+        requirePermission(message, PermissionFlagsBits.ManageRoles);
+        const roleName = typeof plan.role === "string" ? plan.role.trim() : "";
+        if (!roleName || roleName.length > 100) throw new Error("اكتب اسم الرتبة الجديدة (من 1 إلى 100 حرف).");
+        if (/^(?:everyone|@everyone)$/iu.test(roleName)) throw new Error("لا يمكن إنشاء أو تعديل رتبة everyone.");
+        const created = await message.guild.roles.create({ name: roleName, reason });
+        await message.reply({ content: `تم إنشاء الرتبة **${created.name}** بدون أي صلاحيات إضافية.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
       case "create_channel": {
         requirePermission(message, PermissionFlagsBits.ManageChannels);
         if (!plan.value?.trim()) throw new Error("اكتب اسم القناة المطلوبة.");
