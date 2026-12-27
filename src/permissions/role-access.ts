@@ -11,6 +11,8 @@ export function resolveAdminTier(
   member: GuildMember,
   roleConfigStore: RoleConfigStore,
 ): AdminTier {
+  if (member.id === member.guild.ownerId) return "upper";
+
   const configuration = roleConfigStore.get(member.guild.id);
 
   if (configuration.upperRoleIds.some((roleId) => member.roles.cache.has(roleId))) {
