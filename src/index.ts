@@ -228,7 +228,8 @@ client.on(Events.MessageCreate, async (message) => {
       await createServerPlanPreview(message, aiProvider, request.prompt);
       return;
     }
-    if (isPotentialAIActionRequest(request.prompt) &&\n        await handleAIActionRequest(message, aiProvider, request.prompt, roleConfigStore)) return;
+    if (isPotentialAIActionRequest(request.prompt) &&
+        await handleAIActionRequest(message, aiProvider, request.prompt, roleConfigStore)) return;
     await handleConversationRequest(request, { provider: aiProvider, contextStore: conversationContextStore });
   } catch (error) {
     console.error("Failed to process incoming message:", error);
