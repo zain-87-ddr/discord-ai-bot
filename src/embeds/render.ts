@@ -62,10 +62,9 @@ export function renderEmbedContainer(
 
   const container = new ContainerBuilder();
 
-  if (typeof data.color === "number") {
-    container.setAccentColor(data.color);
-  }
-
+  // Keep Components V2 containers neutral: omitting accent_color
+  // removes Discord's colored edge stripe entirely.
+  
   const addSeparator = (
     position: EmbedSeparatorPosition,
   ) => {
