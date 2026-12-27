@@ -53,12 +53,7 @@ export type EmbedSeparatorPosition =
   | "before-footer"
   | "bottom";
 
-export const DEFAULT_EMBED_SEPARATORS: EmbedSeparatorPosition[] = [
-  "top",
-  "after-title",
-  "after-description",
-  "before-footer",
-];
+export const DEFAULT_EMBED_SEPARATORS: EmbedSeparatorPosition[] = [];
 
 export type EmbedFieldStyle = {
   name: string;
