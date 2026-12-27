@@ -29,7 +29,15 @@ type ImagePayload = {
 function isImageAttachment(attachment: Attachment): boolean {
   const type = attachment.contentType?.toLowerCase() ?? "";
   const name = attachment.name?.toLowerCase() ?? "";
-  return type.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/u.test(name);
+  let urlPath = "";
+  try {
+    urlPath = new URL(attachment.url).pathname.toLowerCase();
+  } catch {
+    // Discord normally supplies an absolute attachment URL.
+  }
+  return type.startsWith("image/") ||
+    /\.(png|jpe?g|webp|gif|avif)$/u.test(name) ||
+    /\.(png|jpe?g|webp|gif|avif)$/u.test(urlPath);
 }
 
 function normalizeIntentText(value: string): string {
