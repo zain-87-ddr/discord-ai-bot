@@ -205,7 +205,12 @@ async function generateImage(accountId: string, apiToken: string, prompt: string
 
 function visionText(value: unknown, depth = 0): string {
   if (depth > 8 || value === null || value === undefined) return "";
-  if (typeof value === "string") return value.trim();
+  if (typeof value === "string") {
+    const text = value.trim();
+    // Never mistake numeric telemetry, token counts, or latency values for a caption.
+    if (!text || /^[-+]?\\d+(?:[.,]\\d+)?(?:\\s*(?:ms|s|tokens?))?$/iu.test(text)) return "";
+    return text;
+  }
   if (Array.isArray(value)) {
     for (const item of value) {
       const found = visionText(item, depth + 1);
@@ -215,19 +220,19 @@ function visionText(value: unknown, depth = 0): string {
   }
   if (typeof value !== "object") return "";
   const record = value as Record<string, unknown>;
-  const preferredKeys = ["answer", "caption", "description", "response", "text", "output", "generated_text"];
-  for (const key of preferredKeys) {
+  // Only accept documented text fields. Traverse known response wrappers, not
+  // arbitrary metadata such as metrics, usage, timing, or internal model state.
+  for (const key of ["answer", "caption", "description", "response", "text", "generated_text"]) {
     if (key in record) {
       const found = visionText(record[key], depth + 1);
       if (found) return found;
     }
   }
-  // Cloudflare may wrap model output inside result.result or another envelope.
-  // Search remaining nested values after checking the known text fields.
-  for (const [key, nested] of Object.entries(record)) {
-    if (preferredKeys.includes(key) || key === "usage" || key === "errors" || key === "messages") continue;
-    const found = visionText(nested, depth + 1);
-    if (found) return found;
+  for (const key of ["result", "data", "output"]) {
+    if (key in record) {
+      const found = visionText(record[key], depth + 1);
+      if (found) return found;
+    }
   }
   return "";
 }
