@@ -1,7 +1,9 @@
 import "dotenv/config";
-import { Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, REST, Routes } from "discord.js";
+import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits, REST, Routes } from "discord.js";
 import { handleRoleSetupInteraction, roleSetupCommands } from "./commands/role-setup.js";
 import { handlePingInteraction, pingCommand } from "./commands/ping.js";
+import { handleTournamentInteraction, handleTournamentDMMessage, tournamentCommands } from "./commands/tournament.js";
+import { TournamentStore } from "./storage/tournament-store.js";
 import { getConversationRequest } from "./discord/message-intake.js";
 import { ConversationRequestGuard } from "./discord/conversation-request-guard.js";
 import { handleConversationRequest } from "./ai/conversation-service.js";
@@ -16,11 +18,12 @@ const guildId = process.env.DISCORD_GUILD_ID?.trim();
 if (!token) throw new Error("DISCORD_TOKEN is missing. Add it to your hosting environment.");
 
 const roleConfigStore = new RoleConfigStore();
+const tournamentStore = new TournamentStore();
 const conversationRequestGuard = new ConversationRequestGuard();
 const conversationContextStore = new ConversationContextStore();
 const aiProvider = createCloudflareAIProvider();
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent], partials: [Partials.Channel] });
 client.once(Events.ClientReady, (readyClient) => {
   console.info(`Logged in as ${readyClient.user.tag}`);
   console.info(aiProvider ? "Cloudflare AI provider configured." : "AI disabled: Cloudflare AI credentials are not configured.");
@@ -28,6 +31,7 @@ client.once(Events.ClientReady, (readyClient) => {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    if (await handleTournamentInteraction(interaction, tournamentStore, client)) return;
     if (interaction.isButton() && await handleServerPlanInteraction(interaction)) return;
     if (interaction.isChatInputCommand() && await handlePingInteraction(interaction)) return;
     await handleRoleSetupInteraction(interaction, roleConfigStore);
@@ -43,6 +47,7 @@ client.on(Events.MessageCreate, async (message) => {
   const botUser = client.user;
   if (!botUser) return;
   try {
+    if (await handleTournamentDMMessage(message, tournamentStore)) return;
     const request = await getConversationRequest(message, botUser.id);
     if (!request) return;
     const guardResult = conversationRequestGuard.check(message.author.id, request.prompt);
@@ -77,13 +82,14 @@ const shutdown = (signal: string): void => {
   console.info(`Received ${signal}; shutting down cleanly.`);
   client.destroy();
   roleConfigStore.close();
+  tournamentStore.close();
 };
 process.once("SIGINT", () => shutdown("SIGINT"));
 process.once("SIGTERM", () => shutdown("SIGTERM"));
 
 if (clientId) {
   const rest = new REST({ version: "10" }).setToken(token);
-  const commandBody = [...roleSetupCommands, pingCommand].map((command) => command.toJSON());
+  const commandBody = [...roleSetupCommands, pingCommand, ...tournamentCommands].map((command) => command.toJSON());
   try {
     if (guildId) {
       await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commandBody });
@@ -103,5 +109,6 @@ try {
 } catch (error) {
   console.error("Failed to log in to Discord:", error);
   roleConfigStore.close();
+  tournamentStore.close();
   process.exitCode = 1;
 }
