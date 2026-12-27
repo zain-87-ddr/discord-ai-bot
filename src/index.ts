@@ -79,7 +79,7 @@ registerAntiLink(client);
 registerAntiMassMention(client);
 registerAutoCleanupSystem(client);
 registerUndoSystem(client);
-registerAntiNuke(client, roleConfigStore);
+registerAntiNuke(client);
 
 client.on(Events.GuildMemberAdd, async (member) => {
   try {
