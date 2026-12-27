@@ -1,14 +1,24 @@
 import "dotenv/config";
-import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
+import {
+  Client,
+  Events,
+  GatewayIntentBits,
+  MessageFlags,
+  REST,
+  Routes,
+} from "discord.js";
+import { roleSetupCommands } from "./commands/role-setup.js";
 import { handleRoleSetupInteraction } from "./commands/role-setup.js";
 import { getConversationRequest } from "./discord/message-intake.js";
 import { RoleConfigStore } from "./storage/role-config-store.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
+const clientId = process.env.DISCORD_CLIENT_ID?.trim();
+const guildId = process.env.DISCORD_GUILD_ID?.trim();
 
 if (!token) {
   throw new Error(
-    "DISCORD_TOKEN is missing. Add it to your local .env file or hosting environment.",
+    "DISCORD_TOKEN is missing. Add it to your hosting environment.",
   );
 }
 
@@ -85,6 +95,29 @@ const shutdown = (signal: string): void => {
 
 process.once("SIGINT", () => shutdown("SIGINT"));
 process.once("SIGTERM", () => shutdown("SIGTERM"));
+
+if (clientId) {
+  const rest = new REST({ version: "10" }).setToken(token);
+  const commandBody = roleSetupCommands.map((command) => command.toJSON());
+
+  try {
+    if (guildId) {
+      await rest.put(Routes.applicationGuildCommands(clientId, guildId), {
+        body: commandBody,
+      });
+      console.info(`Registered ${commandBody.length} guild slash commands for ${guildId}.`);
+    } else {
+      await rest.put(Routes.applicationCommands(clientId), {
+        body: commandBody,
+      });
+      console.info(`Registered ${commandBody.length} global slash commands.`);
+    }
+  } catch (error) {
+    console.error("Failed to register slash commands automatically:", error);
+  }
+} else {
+  console.warn("DISCORD_CLIENT_ID is missing; slash commands were not registered.");
+}
 
 try {
   await client.login(token);
