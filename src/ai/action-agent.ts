@@ -8,12 +8,12 @@ import { addWarning, getWarningCount, removeWarning, resetWarnings } from "../wa
 import { canManageMemberByHierarchy } from "../moderation/hierarchy.ts";
 
 function normalize(value: string): string {
-  return value.normalize("NFKC").toLocaleLowerCase().replace(/[\\s_\\-]+/gu, " ").trim();
+  return value.normalize("NFKC").toLocaleLowerCase().replace(/[\s_\-]+/gu, " ").trim();
 }
 
 function resolveMember(message, target) {
   if (!target) return message.mentions.members?.first() ?? null;
-  const id = target.match(/^<@!?(\\d{17,20})>$/)?.[1] ?? target.match(/\\b(\\d{17,20})\\b/)?.[1];
+  const id = target.match(/^<@!?(\d{17,20})>$/)?.[1] ?? target.match(/\b(\d{17,20})\b/)?.[1];
   if (id) return message.guild.members.cache.get(id) ?? null;
   const key = normalize(target.replace(/^@/, ""));
   const matches = message.guild.members.cache.filter(member =>
@@ -24,7 +24,7 @@ function resolveMember(message, target) {
 
 function resolveChannel(message, target) {
   if (!target || /^(?:دي|هنا|this|here|current channel)$/iu.test(target.trim())) return message.channel;
-  const id = target.match(/^<#(\\d{17,20})>$/)?.[1] ?? target.match(/\\b(\\d{17,20})\\b/)?.[1];
+  const id = target.match(/^<#(\d{17,20})>$/)?.[1] ?? target.match(/\b(\d{17,20})\b/)?.[1];
   if (id) return message.guild.channels.cache.get(id) ?? null;
   const key = normalize(target.replace(/^#/, ""));
   const matches = message.guild.channels.cache.filter(channel => normalize(channel.name) === key);
@@ -33,7 +33,7 @@ function resolveChannel(message, target) {
 
 function resolveRole(message, target) {
   if (!target) return null;
-  const id = target.match(/^<@&(\\d{17,20})>$/)?.[1] ?? target.match(/\\b(\\d{17,20})\\b/)?.[1];
+  const id = target.match(/^<@&(\d{17,20})>$/)?.[1] ?? target.match(/\b(\d{17,20})\b/)?.[1];
   if (id) return message.guild.roles.cache.get(id) ?? null;
   const key = normalize(target.replace(/^@/, ""));
   const matches = message.guild.roles.cache.filter(role => normalize(role.name) === key);
@@ -60,7 +60,7 @@ function contextFor(message): string {
     `Members: ${members.join("; ")}`,
     `Channels: ${channels.join("; ")}`,
     `Roles: ${roles.join("; ")}`,
-  ].join("\\n");
+  ].join("\n");
 }
 
 function requirePermission(message, botPermission, discordPermission) {
@@ -171,7 +171,7 @@ export async function handleAIActionRequest(message, provider, prompt): Promise<
         requirePermission(message, null, PermissionFlagsBits.ManageChannels);
         if (!channel) throw new Error("مش قادر أحدد القناة.");
         if (!plan.value?.trim()) throw new Error("اكتب الاسم الجديد للقناة.");
-        await channel.setName(plan.value.trim().toLowerCase().replace(/\\s+/g, "-").slice(0, 100), reason);
+        await channel.setName(plan.value.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 100), reason);
         await message.reply({ content: `تم تغيير اسم القناة إلى **${channel.name}**.`, allowedMentions: { repliedUser: false } });
         return true;
       }
@@ -179,7 +179,7 @@ export async function handleAIActionRequest(message, provider, prompt): Promise<
         requirePermission(message, null, PermissionFlagsBits.ManageChannels);
         if (!plan.value?.trim()) throw new Error("اكتب اسم القناة المطلوبة.");
         const type = plan.channel_type === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
-        const created = await message.guild.channels.create({ name: plan.value.trim().toLowerCase().replace(/\\s+/g, "-").slice(0, 100), type, reason });
+        const created = await message.guild.channels.create({ name: plan.value.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 100), type, reason });
         await message.reply({ content: `تم إنشاء القناة ${created}.`, allowedMentions: { repliedUser: false } });
         return true;
       }
