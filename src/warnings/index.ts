@@ -149,14 +149,14 @@ async function handleWarns(message: Message) {
   const embed = new EmbedBuilder()
     .setColor(0x5865f2)
     .setTitle(language === "ar" ? "📋 سجل تحذيرات العضو" : "📋 Member warning history")
-    .setDescription(`${language === "ar" ? "العضو" : "Member"}: ${target}\n${language === "ar" ? "عدد التحذيرات النشطة" : "Active warnings"}: **${records.length}/${MAX_WARNINGS}**`)
+    .setDescription(`${language === "ar" ? "العضو" : "Member"}: ${target}\n${language === "ar" ? "عدد التحذيرات النشطة" : "Active warnings"}: **${activeCount}/${MAX_WARNINGS}**`)
     .setTimestamp();
   if (!records.length) {
     embed.addFields({ name: language === "ar" ? "السجل" : "History", value: language === "ar" ? "لا توجد تحذيرات نشطة." : "No active warnings." });
   } else {
     for (const [index, warning] of records.slice(-10).reverse().entries()) {
       embed.addFields({
-        name: `#${records.length - index} • <t:${Math.floor(warning.issuedAt / 1000)}:F>`,
+        name: `#${records.length - index} • ${warning.status.toUpperCase()} • <t:${Math.floor(warning.issuedAt / 1000)}:F>`,
         value: `${language === "ar" ? "بواسطة" : "By"}: ${warning.moderatorId === "legacy" ? (language === "ar" ? "سجل قديم" : "Legacy record") : `<@${warning.moderatorId}>`}\n${language === "ar" ? "السبب" : "Reason"}: ${(warning.reason || (language === "ar" ? "بدون سبب" : "No reason")).slice(0, 700)}`,
       });
     }
