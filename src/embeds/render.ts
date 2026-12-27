@@ -126,7 +126,7 @@ export function renderEmbedContainer(
 
     const titleDisplay =
       new TextDisplayBuilder().setContent(
-        `# ${title}`,
+        `**${title}**`,
       );
 
     if (data.thumbnail?.url) {
