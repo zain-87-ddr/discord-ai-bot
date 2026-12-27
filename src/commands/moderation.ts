@@ -4,140 +4,237 @@ import {
   PermissionFlagsBits,
   SlashCommandBuilder,
 } from "discord.js";
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
 import { v2Components } from "../discord/ui.js";
+import { hasBotPermission } from "../permissions/permissions.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
+import { addWarning, getWarningCount, removeWarning, resetWarnings } from "../warnings/store.ts";
 
-const dbPath = resolve(process.env.DATABASE_PATH?.trim() || "./data/bot.sqlite");
-mkdirSync(dirname(dbPath), { recursive: true });
-const db = new DatabaseSync(dbPath);
-db.exec(`
-  CREATE TABLE IF NOT EXISTS moderation_warnings (
-    guild_id TEXT NOT NULL,
-    user_id TEXT NOT NULL,
-    count INTEGER NOT NULL DEFAULT 0,
-    updated_at INTEGER NOT NULL,
-    PRIMARY KEY (guild_id, user_id)
-  ) STRICT;
-`);
+type ModerationPermission =
+  | "moderation.warn"
+  | "moderation.unwarn"
+  | "moderation.timeout"
+  | "moderation.untimeout"
+  | "moderation.ban"
+  | "moderation.unban";
+
+const command = (name: string, description: string) =>
+  new SlashCommandBuilder().setName(name).setDescription(description);
 
 export const moderationCommands = [
-  new SlashCommandBuilder().setName("warn").setDescription("Warn a server member.")
+  command("warn", "Warn a server member.")
     .addUserOption(o => o.setName("member").setDescription("Member to warn").setRequired(true))
     .addStringOption(o => o.setName("reason").setDescription("Reason for the warning").setRequired(true).setMaxLength(800)),
-  new SlashCommandBuilder().setName("timeout").setDescription("Temporarily timeout a member.")
+  command("unwarn", "Remove one active warning from a member.")
+    .addUserOption(o => o.setName("member").setDescription("Member").setRequired(true))
+    .addStringOption(o => o.setName("reason").setDescription("Reason").setRequired(false).setMaxLength(800)),
+  command("timeout", "Temporarily timeout a member.")
     .addUserOption(o => o.setName("member").setDescription("Member to timeout").setRequired(true))
     .addIntegerOption(o => o.setName("minutes").setDescription("Duration in minutes (1-40320)").setRequired(true).setMinValue(1).setMaxValue(40320))
     .addStringOption(o => o.setName("reason").setDescription("Reason").setRequired(false).setMaxLength(800)),
-  new SlashCommandBuilder().setName("ban").setDescription("Ban a member from this server.")
+  command("untimeout", "Remove a member's timeout.")
+    .addUserOption(o => o.setName("member").setDescription("Member").setRequired(true))
+    .addStringOption(o => o.setName("reason").setDescription("Reason").setRequired(false).setMaxLength(800)),
+  command("ban", "Ban a member from this server.")
     .addUserOption(o => o.setName("member").setDescription("Member to ban").setRequired(true))
     .addStringOption(o => o.setName("reason").setDescription("Reason").setRequired(false).setMaxLength(800)),
-  new SlashCommandBuilder().setName("unban").setDescription("Unban a user by ID.")
+  command("unban", "Unban a user by ID.")
     .addStringOption(o => o.setName("user_id").setDescription("Discord user ID").setRequired(true))
     .addStringOption(o => o.setName("reason").setDescription("Reason").setRequired(false).setMaxLength(800)),
-  new SlashCommandBuilder().setName("warnings").setDescription("Show a member's active warning count.")
+  command("warnings", "Show a member's active warning count.")
     .addUserOption(o => o.setName("member").setDescription("Member").setRequired(true)),
-  new SlashCommandBuilder().setName("clear_warnings").setDescription("Clear a member's warning count.")
+  command("clear_warnings", "Clear a member's active warnings.")
     .addUserOption(o => o.setName("member").setDescription("Member").setRequired(true)),
 ];
 
-function getCount(guildId: string, userId: string): number {
-  const row = db.prepare("SELECT count FROM moderation_warnings WHERE guild_id=? AND user_id=?").get(guildId, userId) as {count:number}|undefined;
-  return row?.count ?? 0;
+function localized(language: "ar" | "en", ar: string, en: string): string {
+  return language === "ar" ? ar : en;
 }
-function addWarning(guildId: string, userId: string): number {
-  db.prepare(`INSERT INTO moderation_warnings(guild_id,user_id,count,updated_at) VALUES(?,?,1,?)
-    ON CONFLICT(guild_id,user_id) DO UPDATE SET count=count+1,updated_at=excluded.updated_at`).run(guildId,userId,Date.now());
-  return getCount(guildId,userId);
+
+async function replyFailure(
+  i: ChatInputCommandInteraction,
+  ar: string,
+  en: string,
+): Promise<void> {
+  const language = i.guildId ? await getGuildTextLanguage(i.guildId) : "en";
+  await i.reply({
+    ...v2Components(`## ${localized(language, "لم يتم تنفيذ الأمر", "Command not completed")}\n${localized(language, ar, en)}`),
+    ephemeral: true,
+  });
 }
-function resetWarnings(guildId: string,userId: string): void {
-  db.prepare("DELETE FROM moderation_warnings WHERE guild_id=? AND user_id=?").run(guildId,userId);
-}
-function isHigher(actor: GuildMember, target: GuildMember): boolean {
-  return actor.id !== target.id && target.id !== actor.guild.ownerId &&
+
+function canModeratorManage(actor: GuildMember, target: GuildMember): boolean {
+  if (target.id === actor.id || target.id === actor.guild.ownerId) return false;
+  return actor.id === actor.guild.ownerId ||
     actor.roles.highest.comparePositionTo(target.roles.highest) > 0;
 }
-async function fail(i: ChatInputCommandInteraction, message: string) {
-  await i.reply({ ...v2Components(`## لم يتم تنفيذ الأمر\n${message}`), ephemeral: true });
-}
-async function authorize(i: ChatInputCommandInteraction, permission: bigint): Promise<{actor:GuildMember; target:GuildMember}|null> {
-  if (!i.guild || !i.member || !i.memberPermissions?.has(permission)) {
-    await fail(i, "لا تملك صلاحية تنفيذ الإجراء ده.");
+
+async function authorizeMember(
+  i: ChatInputCommandInteraction,
+  permission: ModerationPermission,
+  discordPermission: bigint,
+): Promise<{ actor: GuildMember; target: GuildMember } | null> {
+  if (!i.guild || !i.memberPermissions?.has(discordPermission)) {
+    await replyFailure(i, "لا تملك صلاحية Discord المطلوبة لتنفيذ الإجراء.", "You do not have the required Discord permission.");
     return null;
   }
+
   const actor = await i.guild.members.fetch(i.user.id);
+  if (!hasBotPermission(i.guild.id, actor, permission)) {
+    await replyFailure(i, "الرتبة بتاعتك مش مفعّل لها الإذن ده من مدير الصلاحيات.", "Your role has not been granted this permission in the Permission Manager.");
+    return null;
+  }
+
   const user = i.options.getUser("member", true);
   const target = await i.guild.members.fetch(user.id).catch(() => null);
-  if (!target) { await fail(i, "العضو مش موجود في السيرفر."); return null; }
-  if (!isHigher(actor,target)) { await fail(i, "مينفعش تنفذ الإجراء على عضو رتبته أعلى منك أو مساوية ليك أو على نفسك."); return null; }
-  const me = await i.guild.members.fetchMe();
-  if (me.roles.highest.comparePositionTo(target.roles.highest) <= 0) { await fail(i, "رتبة البوت لازم تكون أعلى من رتبة العضو."); return null; }
-  return {actor,target};
+  if (!target) {
+    await replyFailure(i, "العضو مش موجود في السيرفر.", "That member is not in this server.");
+    return null;
+  }
+  if (!canModeratorManage(actor, target)) {
+    await replyFailure(i, "مينفعش تنفذ الإجراء على نفسك أو على عضو رتبته أعلى منك أو مساوية ليك أو على مالك السيرفر.", "You cannot act on yourself, the server owner, or a member with an equal or higher role.");
+    return null;
+  }
+
+  const botMember = await i.guild.members.fetchMe();
+  if (botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0) {
+    await replyFailure(i, "رتبة البوت لازم تكون أعلى من رتبة العضو.", "The bot's highest role must be above the target member's highest role.");
+    return null;
+  }
+  if (!botMember.permissions.has(discordPermission)) {
+    await replyFailure(i, "البوت مش معاه صلاحية Discord المطلوبة.", "The bot is missing the required Discord permission.");
+    return null;
+  }
+  return { actor, target };
 }
 
 export async function handleModerationInteraction(i: ChatInputCommandInteraction): Promise<boolean> {
   const name = i.commandName;
   if (!moderationCommands.some(c => c.name === name)) return false;
-  if (!i.guild) { await fail(i,"الأمر ده لازم يتستخدم داخل سيرفر."); return true; }
+  if (!i.guild) {
+    await replyFailure(i, "الأمر ده لازم يتستخدم داخل سيرفر.", "This command must be used inside a server.");
+    return true;
+  }
+
+  const language = await getGuildTextLanguage(i.guild.id);
+  const t = (ar: string, en: string) => localized(language, ar, en);
 
   try {
     if (name === "warn") {
-      const pair = await authorize(i,PermissionFlagsBits.ModerateMembers); if (!pair) return true;
-      const reason = i.options.getString("reason",true);
-      const count = addWarning(i.guild.id,pair.target.id);
+      const pair = await authorizeMember(i, "moderation.warn", PermissionFlagsBits.ModerateMembers);
+      if (!pair) return true;
+      const reason = i.options.getString("reason", true);
+      const count = await addWarning(i.guild.id, pair.target.id);
       const autoTimeout = count >= 3;
       if (autoTimeout) {
-        await pair.target.timeout(30*60*1000,"الوصول إلى ثلاثة تحذيرات");
-        resetWarnings(i.guild.id,pair.target.id);
+        await pair.target.timeout(30 * 60 * 1000, "Reached three active warnings");
+        await resetWarnings(i.guild.id, pair.target.id);
       }
       const text = autoTimeout
-        ? `## 🚨 تم تسجيل التحذير الثالث\nالعضو: ${pair.target}\nبواسطة: ${pair.actor}\nالسبب: ${reason}\nتم تطبيق تايم أوت لمدة 30 دقيقة، وتم تصفير عداد التحذيرات.`
-        : `## ⚠️ تم تسجيل تحذير\nالعضو: ${pair.target}\nبواسطة: ${pair.actor}\nالسبب: ${reason}\nعدد التحذيرات: **${count}/3**`;
+        ? `## 🚨 ${t("تم تسجيل التحذير الثالث", "Third warning recorded")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("السبب", "Reason")}: ${reason}\n${t("تم تطبيق تايم أوت لمدة 30 دقيقة وتصفير عداد التحذيرات.", "A 30-minute timeout was applied and the warning count was reset.")}`
+        : `## ⚠️ ${t("تم تسجيل تحذير", "Warning recorded")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("السبب", "Reason")}: ${reason}\n${t("عدد التحذيرات", "Warnings")}: **${count}/3**`;
       await i.reply(v2Components(text));
       return true;
     }
+
+    if (name === "unwarn") {
+      const pair = await authorizeMember(i, "moderation.unwarn", PermissionFlagsBits.ModerateMembers);
+      if (!pair) return true;
+      const count = await removeWarning(i.guild.id, pair.target.id);
+      await i.reply(v2Components(count === 0
+        ? `## ℹ️ ${t("لا يوجد تحذيرات لإزالتها", "There are no active warnings to remove")}\n${t("العضو", "Member")}: ${pair.target}`
+        : `## ✅ ${t("تم إزالة تحذير", "Warning removed")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("التحذيرات المتبقية", "Remaining warnings")}: **${count}/3**`));
+      return true;
+    }
+
     if (name === "timeout") {
-      const pair = await authorize(i,PermissionFlagsBits.ModerateMembers); if (!pair) return true;
-      const minutes = i.options.getInteger("minutes",true);
-      const reason = i.options.getString("reason") || "لم يتم تحديد سبب";
-      await pair.target.timeout(minutes*60*1000,reason);
-      await i.reply(v2Components(`## ⏱️ تم تطبيق Timeout\nالعضو: ${pair.target}\nبواسطة: ${pair.actor}\nالمدة: **${minutes} دقيقة**\nالسبب: ${reason}`));
+      const pair = await authorizeMember(i, "moderation.timeout", PermissionFlagsBits.ModerateMembers);
+      if (!pair) return true;
+      const minutes = i.options.getInteger("minutes", true);
+      const reason = i.options.getString("reason") || t("لم يتم تحديد سبب", "No reason provided");
+      await pair.target.timeout(minutes * 60 * 1000, reason);
+      await i.reply(v2Components(`## ⏱️ ${t("تم تطبيق تايم أوت", "Timeout applied")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("المدة", "Duration")}: **${minutes} ${t("دقيقة", "minutes")}**\n${t("السبب", "Reason")}: ${reason}`));
       return true;
     }
+
+    if (name === "untimeout") {
+      const pair = await authorizeMember(i, "moderation.untimeout", PermissionFlagsBits.ModerateMembers);
+      if (!pair) return true;
+      const active = pair.target.communicationDisabledUntilTimestamp !== null &&
+        pair.target.communicationDisabledUntilTimestamp > Date.now();
+      if (!active) {
+        await i.reply(v2Components(`## ℹ️ ${t("العضو مش عليه تايم أوت حاليًا", "This member is not currently timed out")}\n${t("العضو", "Member")}: ${pair.target}`));
+        return true;
+      }
+      const reason = i.options.getString("reason") || t("تم إزالة التايم بواسطة مشرف", "Timeout removed by a moderator");
+      await pair.target.timeout(null, reason);
+      await i.reply(v2Components(`## ✅ ${t("تم إزالة التايم أوت", "Timeout removed")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("السبب", "Reason")}: ${reason}`));
+      return true;
+    }
+
     if (name === "ban") {
-      const pair = await authorize(i,PermissionFlagsBits.BanMembers); if (!pair) return true;
-      const reason = i.options.getString("reason") || "لم يتم تحديد سبب";
-      await pair.target.ban({reason});
-      await i.reply(v2Components(`## 🔨 تم حظر العضو\nالعضو: **${pair.target.user.tag}**\nبواسطة: ${pair.actor}\nالسبب: ${reason}`));
+      const pair = await authorizeMember(i, "moderation.ban", PermissionFlagsBits.BanMembers);
+      if (!pair) return true;
+      const reason = i.options.getString("reason") || t("لم يتم تحديد سبب", "No reason provided");
+      await pair.target.ban({ reason });
+      await i.reply(v2Components(`## 🔨 ${t("تم حظر العضو", "Member banned")}\n${t("العضو", "Member")}: **${pair.target.user.tag}**\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("السبب", "Reason")}: ${reason}`));
       return true;
     }
+
     if (name === "unban") {
-      if (!i.memberPermissions?.has(PermissionFlagsBits.BanMembers)) { await fail(i,"لازم تكون معاك صلاحية Ban Members."); return true; }
-      const userId = i.options.getString("user_id",true).trim();
-      if (!/^\d{17,20}$/.test(userId)) { await fail(i,"اكتب Discord User ID صحيح."); return true; }
-      const reason = i.options.getString("reason") || "لم يتم تحديد سبب";
-      await i.guild.members.unban(userId,reason);
-      await i.reply(v2Components(`## ✅ تم إلغاء الحظر\nالمستخدم: <@${userId}>\nبواسطة: ${i.user}\nالسبب: ${reason}`));
+      const actor = await i.guild.members.fetch(i.user.id);
+      if (!i.memberPermissions?.has(PermissionFlagsBits.BanMembers) ||
+          !hasBotPermission(i.guild.id, actor, "moderation.unban")) {
+        await replyFailure(i, "مش مسموح لك تستخدم صلاحية Unban.", "You do not have permission to use Unban.");
+        return true;
+      }
+      const userId = i.options.getString("user_id", true).trim();
+      if (!/^\d{17,20}$/.test(userId)) {
+        await replyFailure(i, "اكتب Discord User ID صحيح.", "Enter a valid Discord user ID.");
+        return true;
+      }
+      const botMember = await i.guild.members.fetchMe();
+      if (!botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
+        await replyFailure(i, "البوت مش معاه صلاحية Ban Members.", "The bot is missing Ban Members permission.");
+        return true;
+      }
+      const reason = i.options.getString("reason") || t("لم يتم تحديد سبب", "No reason provided");
+      await i.guild.members.unban(userId, reason);
+      await i.reply(v2Components(`## ✅ ${t("تم إلغاء الحظر", "User unbanned")}\n${t("المستخدم", "User")}: <@${userId}>\n${t("بواسطة", "Moderator")}: ${i.user}\n${t("السبب", "Reason")}: ${reason}`));
       return true;
     }
+
     if (name === "warnings") {
-      if (!i.memberPermissions?.has(PermissionFlagsBits.ModerateMembers)) { await fail(i,"لازم تكون معاك صلاحية Moderate Members."); return true; }
-      const user = i.options.getUser("member",true);
-      await i.reply(v2Components(`## 📋 سجل التحذيرات\nالعضو: <@${user.id}>\nعدد التحذيرات: **${getCount(i.guild.id,user.id)}/3**`));
+      const actor = await i.guild.members.fetch(i.user.id);
+      if (!i.memberPermissions?.has(PermissionFlagsBits.ModerateMembers) ||
+          !hasBotPermission(i.guild.id, actor, "moderation.warn")) {
+        await replyFailure(i, "مش مسموح لك تعرض التحذيرات.", "You do not have permission to view warnings.");
+        return true;
+      }
+      const user = i.options.getUser("member", true);
+      const count = await getWarningCount(i.guild.id, user.id);
+      await i.reply(v2Components(`## 📋 ${t("سجل التحذيرات", "Warning record")}\n${t("العضو", "Member")}: <@${user.id}>\n${t("عدد التحذيرات", "Warnings")}: **${count}/3**`));
       return true;
     }
+
     if (name === "clear_warnings") {
-      if (!i.memberPermissions?.has(PermissionFlagsBits.ModerateMembers)) { await fail(i,"لازم تكون معاك صلاحية Moderate Members."); return true; }
-      const user = i.options.getUser("member",true);
-      resetWarnings(i.guild.id,user.id);
-      await i.reply(v2Components(`## ✅ تم تصفير التحذيرات\nالعضو: <@${user.id}>`));
+      const actor = await i.guild.members.fetch(i.user.id);
+      if (!i.memberPermissions?.has(PermissionFlagsBits.ModerateMembers) ||
+          !hasBotPermission(i.guild.id, actor, "moderation.warn")) {
+        await replyFailure(i, "مش مسموح لك تصفّر التحذيرات.", "You do not have permission to clear warnings.");
+        return true;
+      }
+      const user = i.options.getUser("member", true);
+      await resetWarnings(i.guild.id, user.id);
+      await i.reply(v2Components(`## ✅ ${t("تم تصفير التحذيرات", "Warnings cleared")}\n${t("العضو", "Member")}: <@${user.id}>`));
       return true;
     }
   } catch (error) {
-    console.error(`Moderation command ${name} failed:`,error);
-    if (!i.replied && !i.deferred) await fail(i,"تأكد من صلاحيات البوت وترتيب الرتب وحاول مرة تانية.");
-    else await i.followUp({ ...v2Components("حصل خطأ أثناء تنفيذ الأمر."), ephemeral:true });
+    console.error(`Moderation command ${name} failed:`, error);
+    if (!i.replied && !i.deferred) {
+      await replyFailure(i, "تأكد من صلاحيات البوت وترتيب الرتب وحاول مرة تانية.", "Check the bot's permissions and role hierarchy, then try again.");
+    } else {
+      await i.followUp({ ...v2Components(t("حصل خطأ أثناء تنفيذ الأمر.", "An error occurred while executing the command.")), ephemeral: true });
+    }
   }
   return true;
 }
