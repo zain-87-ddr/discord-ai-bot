@@ -87,7 +87,7 @@ export class CloudflareAIProvider implements AIProvider {
       { role: "system", content: systemPrompt },
       { role: "user", content: `SERVER CONTEXT:\n${context}\n\nUSER REQUEST:\n${prompt}` },
     ], 500);
-    const json = raw.replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "").trim();
+    const json = raw.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "").trim();
     const parsed: unknown = JSON.parse(json);
     if (!parsed || typeof parsed !== "object" || typeof (parsed as {action?: unknown}).action !== "string") {
       throw new Error("AI returned an invalid action plan.");
