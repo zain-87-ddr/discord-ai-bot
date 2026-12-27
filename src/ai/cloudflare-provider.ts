@@ -81,6 +81,6 @@ export function createCloudflareAIProvider(
   return new CloudflareAIProvider({
     accountId,
     apiToken,
-    model: env.CLOUDFLARE_AI_MODEL,
+    ...(env.CLOUDFLARE_AI_MODEL ? { model: env.CLOUDFLARE_AI_MODEL } : {}),
   });
 }
