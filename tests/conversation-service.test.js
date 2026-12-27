@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { handleConversationRequest } from "../dist/ai/conversation-service.js";
+import { ConversationContextStore } from "../dist/ai/conversation-context.js";
+
+function createRequest({ destination = "channel", userId = "user-1", guildId = "guild-1", channelId = "channel-1" } = {}) {
+  const deliveries = [];
+  const sourceMessage = {
+    guildId,
+    channelId,
+    author: {
+      id: userId,
+      send: async (content) => deliveries.push({ type: "dm", content }),
+    },
+    reply: async (payload) => deliveries.push({ type: "channel", ...payload }),
+  };
+
+  return {
+    request: {
+      sourceMessage,
+      prompt: "مرحبا",
+      destination,
+      repliedToBotMessage: null,
+    },
+    deliveries,
+  };
+}
+
+test("generates an Arabic reply, stores both turns, and delivers in the channel", async () => {
+  const { request, deliveries } = createRequest();
+  const contextStore = new ConversationContextStore();
+  let providerInput;
+
+  await handleConversationRequest(request, {
+    contextStore,
+    provider: {
+      generateReply: async (input) => {
+        providerInput = input;
+        return "أهلًا!";
+      },
+    },
+  });
+
+  assert.equal(providerInput.language, "ar");
+  assert.deepEqual(providerInput.messages, [{ role: "user", content: "مرحبا" }]);
+  assert.deepEqual(deliveries, [{
+    type: "channel",
+    content: "أهلًا!",
+    allowedMentions: { repliedUser: false },
+  }]);
+  assert.deepEqual(contextStore.getMessages({
+    guildId: "guild-1",
+    channelId: "channel-1",
+    userId: "user-1",
+  }), [
+    { role: "user", content: "مرحبا" },
+    { role: "assistant", content: "أهلًا!" },
+  ]);
+});
+
+test("reuses only the same member's conversation history and detects English", async () => {
+  const { request } = createRequest({ userId: "user-2" });
+  const contextStore = new ConversationContextStore();
+  contextStore.addMessage(
+    { guildId: "guild-1", channelId: "channel-1", userId: "user-2" },
+    { role: "assistant", content: "Previous answer" },
+  );
+  contextStore.addMessage(
+    { guildId: "guild-1", channelId: "channel-1", userId: "user-3" },
+    { role: "assistant", content: "Other member history" },
+  );
+
+  let providerInput;
+  await handleConversationRequest({ ...request, prompt: "Hello there" }, {
+    contextStore,
+    provider: {
+      generateReply: async (input) => {
+        providerInput = input;
+        return "Hi!";
+      },
+    },
+  });
+
+  assert.equal(providerInput.language, "en");
+  assert.deepEqual(providerInput.messages, [
+    { role: "assistant", content: "Previous answer" },
+    { role: "user", content: "Hello there" },
+  ]);
+});
+
+test("delivers a DM response when requested", async () => {
+  const { request, deliveries } = createRequest({ destination: "dm" });
+
+  await handleConversationRequest(request, {
+    contextStore: new ConversationContextStore(),
+    provider: { generateReply: async () => "Private reply" },
+  });
+
+  assert.deepEqual(deliveries, [{ type: "dm", content: "Private reply" }]);
+});
+
+test("does not store an empty provider response", async () => {
+  const { request } = createRequest();
+  const contextStore = new ConversationContextStore();
+
+  await assert.rejects(
+    handleConversationRequest(request, {
+      contextStore,
+      provider: { generateReply: async () => "  " },
+    }),
+    /empty response/,
+  );
+
+  assert.deepEqual(contextStore.getMessages({
+    guildId: "guild-1",
+    channelId: "channel-1",
+    userId: "user-1",
+  }), []);
+});
+
+test("rejects requests that do not originate in a server", async () => {
+  const { request } = createRequest({ guildId: null });
+
+  await assert.rejects(
+    handleConversationRequest(request, {
+      contextStore: new ConversationContextStore(),
+      provider: { generateReply: async () => "reply" },
+    }),
+    /originate in a server/,
+  );
+});
