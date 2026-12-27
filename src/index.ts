@@ -57,6 +57,8 @@ const conversationRequestGuard = new ConversationRequestGuard();
 const conversationContextStore = new ConversationContextStore();
 const aiProvider = createCloudflareAIProvider();
 
+const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, ticketPanelEditCommand];
+
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates], partials: [Partials.Channel] });
 installEmbedPolicy(client);
 registerTicketPanelFlow(client);
@@ -171,6 +173,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && await handleServerPlanInteraction(interaction)) return;
     if (interaction.isChatInputCommand() && await handlePingInteraction(interaction)) return;
     if (interaction.isChatInputCommand() && await handleModerationInteraction(interaction)) return;
+    if (interaction.isChatInputCommand()) {
+      const legacyCommand = legacyCommands.find((command) => command.data.name === interaction.commandName);
+      if (legacyCommand) {
+        await legacyCommand.execute(interaction);
+        return;
+      }
+    }
     await handleRoleSetupInteraction(interaction, roleConfigStore);
   } catch (error) {
     console.error("Failed to process interaction:", error);
@@ -235,7 +244,6 @@ process.once("SIGTERM", () => shutdown("SIGTERM"));
 
 if (clientId) {
   const rest = new REST({ version: "10" }).setToken(token);
-  const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, ticketPanelEditCommand];
   const commandBody = [...roleSetupCommands, pingCommand, ...tournamentCommands, ...moderationCommands, ...legacyCommands.map((command) => command.data)].map((command) => command.toJSON());
   try {
     if (guildId) {
