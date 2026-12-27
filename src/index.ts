@@ -2,7 +2,7 @@ import "dotenv/config";
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits, REST, Routes } from "discord.js";
 import { handleRoleSetupInteraction, roleSetupCommands } from "./commands/role-setup.js";
 import { handlePingInteraction, pingCommand } from "./commands/ping.js";
-import { handleTournamentInteraction, handleTournamentDMMessage, tournamentCommands } from "./commands/tournament.js";
+import { handleTournamentInteraction, handleTournamentDMMessage, handleTournamentTextRequest, tournamentCommands } from "./commands/tournament.js";
 import { TournamentStore } from "./storage/tournament-store.js";
 import { getConversationRequest } from "./discord/message-intake.js";
 import { ConversationRequestGuard } from "./discord/conversation-request-guard.js";
@@ -48,6 +48,7 @@ client.on(Events.MessageCreate, async (message) => {
   if (!botUser) return;
   try {
     if (await handleTournamentDMMessage(message, tournamentStore)) return;
+    if (await handleTournamentTextRequest(message, tournamentStore, client)) return;
     const request = await getConversationRequest(message, botUser.id);
     if (!request) return;
     const guardResult = conversationRequestGuard.check(message.author.id, request.prompt);
