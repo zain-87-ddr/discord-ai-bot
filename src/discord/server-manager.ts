@@ -8,6 +8,7 @@ import {
 import type { ButtonInteraction, Message } from "discord.js";
 import { randomUUID } from "node:crypto";
 import type { AIProvider, ServerPlan } from "../ai/provider.js";
+import { setAutoRole } from "../autorole/autorole.ts";
 
 type PendingPlan = { ownerId: string; guildId: string; plan: ServerPlan; expiresAt: number };
 const pendingPlans = new Map<string, PendingPlan>();
@@ -65,13 +66,13 @@ function validatePlan(value: ServerPlan): ServerPlan {
       }),
     };
   });
-  return { summary: value.summary.slice(0, 300), roles, categories };
+  return { summary: value.summary.slice(0, 300), roles, categories, ...(typeof value.autoRole === "string" && value.autoRole.trim() ? { autoRole: cleanName(value.autoRole) } : {}) };
 }
 
 function planText(plan: ServerPlan): string {
   const lines = ["**خطة تجهيز السيرفر**", plan.summary, "", "**الرولات:**",
     ...(plan.roles.length ? plan.roles.map((role) => `• ${role.name}`) : ["• مفيش رولات جديدة"]),
-    "", "**القنوات:**"];
+    "", "**القنوات:**"];\n  if (plan.autoRole) lines.push("", `**الرتبة التلقائية للأعضاء الجدد:** ${plan.autoRole}`);
   for (const category of plan.categories) {
     lines.push(`**${category.name}**`);
     for (const channel of category.channels) {
@@ -188,6 +189,20 @@ export async function handleServerPlanInteraction(interaction: ButtonInteraction
         reason: `AI server setup requested by ${interaction.user.tag}`,
       });
       createdRoles.set(role.name.toLowerCase(), created.id);
+    }
+
+    if (pending.plan.autoRole) {
+      let autoRole = guild.roles.cache.find((role) => role.name.toLowerCase() === pending.plan.autoRole!.toLowerCase());
+      if (!autoRole) {
+        autoRole = await guild.roles.create({
+          name: pending.plan.autoRole,
+          permissions: [],
+          mentionable: false,
+          reason: `AI server setup requested by ${interaction.user.tag}`,
+        });
+        createdRoles.set(autoRole.name.toLowerCase(), autoRole.id);
+      }
+      setAutoRole(guild, autoRole);
     }
 
     let createdChannels = 0;
