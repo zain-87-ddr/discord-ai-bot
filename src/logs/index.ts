@@ -254,8 +254,8 @@ export async function sendMaxWarningLog(
   const language = await getGuildLanguageOrDefault(guild.id);
 
   await sendLog(guild, LOG_CHANNEL_NAMES.warn, 0xef4444, {
-    ar: "🚨 تم الوصول إلى الحد الأقصى للتحذيرات",
-    en: "🚨 Maximum Warnings Reached",
+    ar: "🚨 تم حظر العضو بعد الوصول إلى 9 تحذيرات",
+    en: "🚨 Member Banned After 9 Warnings",
   }, [
     { name: LABELS.member, value: `${memberMention}\n${memberName}`, inline: true },
     { name: LABELS.moderator, value: moderatorMention, inline: true },
@@ -264,8 +264,8 @@ export async function sendMaxWarningLog(
     {
       name: LABELS.action,
       value: language === "ar"
-        ? "كتم لمدة 30 دقيقة"
-        : "Muted for 30 minutes",
+        ? "حظر تلقائي من السيرفر بعد 9 تحذيرات"
+        : "Automatically banned from the server after 9 warnings",
     },
   ]);
 }
