@@ -9,7 +9,7 @@ import { TournamentStore } from "./storage/tournament-store.js";
 import { getConversationRequest } from "./discord/message-intake.js";
 import { ConversationRequestGuard } from "./discord/conversation-request-guard.js";
 import { handleConversationRequest } from "./ai/conversation-service.js";
-import { handleAIActionRequest } from "./ai/action-agent.js";
+import { handleAIActionRequest, isPotentialAIActionRequest } from "./ai/action-agent.js";
 import { ConversationContextStore } from "./ai/conversation-context.js";
 import { createCloudflareAIProvider } from "./ai/cloudflare-provider.js";
 import { RoleConfigStore } from "./storage/role-config-store.js";
@@ -228,7 +228,7 @@ client.on(Events.MessageCreate, async (message) => {
       await createServerPlanPreview(message, aiProvider, request.prompt);
       return;
     }
-    if (await handleAIActionRequest(message, aiProvider, request.prompt, roleConfigStore)) return;
+    if (isPotentialAIActionRequest(request.prompt) &&\n        await handleAIActionRequest(message, aiProvider, request.prompt, roleConfigStore)) return;
     await handleConversationRequest(request, { provider: aiProvider, contextStore: conversationContextStore });
   } catch (error) {
     console.error("Failed to process incoming message:", error);
