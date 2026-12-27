@@ -104,7 +104,7 @@ export class CloudflareAIProvider implements AIProvider {
       "Each channel is {name, type, topic?, visibleTo?}; type is text or voice; visibleTo is an array of exact role names created in roles.",
       "Use concise Discord-safe names. Do not include permissions, role IDs, user IDs, markdown, or explanations.",
       "Never plan deletion, mass assignment, administrator permissions, webhooks, bans, kicks, or moderation actions.",
-      "Only include resources explicitly useful for the user's request. Maximum 8 roles, 6 categories, and 12 channels total.",
+      "For full-server setup requests, produce a complete balanced starter structure, not a tiny sample: up to 20 roles, 12 categories, and 60 channels total. Include a standard Member role. Include sensible staff, moderation, announcements, community, support, rules, and voice areas as appropriate.",
       "For tournament requests, sensible defaults may include announcements, registration, rules, general chat, match rooms, and results, plus organizer and participant roles.",
       "If the request is unclear or unrelated to server setup, return empty roles and categories and explain briefly in summary.",
     ].join(" ");
