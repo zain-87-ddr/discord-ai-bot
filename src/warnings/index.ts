@@ -181,7 +181,7 @@ async function handleLastWarnings(message: Message) {
     for (const [index, warning] of records.entries()) {
       embed.addFields({
         name: `#${index + 1} • ${warning.status.toUpperCase()} • <t:${Math.floor(warning.issuedAt / 1000)}:R>`,
-        value: `${language === "ar" ? "العضو" : "Member"}: <@${warning.memberId}> • ${language === "ar" ? "بواسطة" : "By"}: ${warning.moderatorId === "legacy" ? "Legacy" : `<@${warning.moderatorId}>`}\n${language === "ar" ? "السبب" : "Reason"}: ${(warning.reason || "—").slice(0, 700)}`,
+        value: `${language === "ar" ? "العضو" : "Member"}: <@${warning.memberId}> • ${language === "ar" ? "بواسطة" : "By"}: ${warning.moderatorId === "legacy" ? "Legacy" : `<@${warning.moderatorId}>`}\n${language === "ar" ? "السبب" : "Reason"}: ${(warning.reason || "—").slice(0, 350)}`,
       });
     }
   }
