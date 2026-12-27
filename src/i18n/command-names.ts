@@ -71,6 +71,12 @@ export const COMMAND_ALIASES = {
 
 export type CommandAliasKey = keyof typeof COMMAND_ALIASES;
 
+const EXTRA_COMMAND_ALIASES: Partial<Record<CommandAliasKey, Record<GuildLanguage, string[]>>> = {
+  timeout: { ar: ["تايم اوت"], en: ["timeout"] },
+  removeWarn: { ar: ["إزالة تحذير", "ازالة تحذير"], en: ["unwarn"] },
+  removeTimeout: { ar: ["إزالة تايم", "ازالة تايم"], en: ["untimeout"] },
+};
+
 function isCommandAliasKey(
   value: string,
 ): value is CommandAliasKey {
@@ -127,34 +133,26 @@ export async function getLocalizedCommandRemainder(
     return null;
   }
 
-  const activeCommand = aliases[language];
+  const activeCommands = [
+    aliases[language],
+    ...(englishCommand === undefined && isCommandAliasKey(commandOrArabic)
+      ? EXTRA_COMMAND_ALIASES[commandOrArabic]?.[language] ?? []
+      : []),
+  ];
+
   const normalizedContent = content.trimStart();
-
-  if (normalizedContent.length < activeCommand.length) {
-    return null;
-  }
-
-  const typedCommand = normalizedContent.slice(
-    0,
-    activeCommand.length,
-  );
-
-  const matches =
-    language === "en"
+  for (const activeCommand of activeCommands) {
+    if (normalizedContent.length < activeCommand.length) continue;
+    const typedCommand = normalizedContent.slice(0, activeCommand.length);
+    const matches = language === "en"
       ? typedCommand.toLowerCase() === activeCommand.toLowerCase()
       : typedCommand === activeCommand;
+    if (!matches) continue;
 
-  if (!matches) {
-    return null;
+    const remainder = normalizedContent.slice(activeCommand.length);
+    if (remainder.length > 0 && !/^\s/u.test(remainder)) continue;
+    return remainder.trim();
   }
 
-  const remainder = normalizedContent.slice(
-    activeCommand.length,
-  );
-
-  if (remainder.length > 0 && !/^\s/u.test(remainder)) {
-    return null;
-  }
-
-  return remainder.trim();
+  return null;
 }
