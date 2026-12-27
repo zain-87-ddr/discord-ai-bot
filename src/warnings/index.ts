@@ -157,7 +157,7 @@ async function handleWarns(message: Message) {
     for (const [index, warning] of records.slice(-10).reverse().entries()) {
       embed.addFields({
         name: `#${records.length - index} • ${warning.status.toUpperCase()} • <t:${Math.floor(warning.issuedAt / 1000)}:F>`,
-        value: `${language === "ar" ? "بواسطة" : "By"}: ${warning.moderatorId === "legacy" ? (language === "ar" ? "سجل قديم" : "Legacy record") : `<@${warning.moderatorId}>`}\n${language === "ar" ? "السبب" : "Reason"}: ${(warning.reason || (language === "ar" ? "بدون سبب" : "No reason")).slice(0, 700)}`,
+        value: `${language === "ar" ? "بواسطة" : "By"}: ${warning.moderatorId === "legacy" ? (language === "ar" ? "سجل قديم" : "Legacy record") : `<@${warning.moderatorId}>`}\n${language === "ar" ? "السبب" : "Reason"}: ${(warning.reason || (language === "ar" ? "بدون سبب" : "No reason")).slice(0, 350)}`,
       });
     }
   }
