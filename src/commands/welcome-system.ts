@@ -75,7 +75,7 @@ export const welcomeSystemCommand: BotCommand = {
       .setValue(DEFAULT_TEMPLATE)
       .setPlaceholder("Use {user} for the member and {rules} for the rules channel.");
 
-    modal.addComponents(new ActionRowBuilder().addComponents(messageInput));
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(messageInput));
     await interaction.showModal(modal);
   },
 };
