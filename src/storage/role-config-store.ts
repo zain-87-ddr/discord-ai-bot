@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -11,19 +11,15 @@ export type GuildRoleConfiguration = {
   updatedAt: number;
 };
 
-/**
- * SQLite-backed role configuration store.
- * Keep the database on a persistent volume in production hosting.
- */
+/** SQLite-backed configuration store. Use a persistent disk in production. */
 export class RoleConfigStore {
   private readonly database: DatabaseSync;
 
   constructor(databasePath = process.env.DATABASE_PATH?.trim() || "./data/bot.sqlite") {
-    const resolvedPath = resolve(databasePath);
+    const resolvedPath = databasePath === ":memory:" ? databasePath : resolve(databasePath);
+
     if (resolvedPath !== ":memory:") {
-      // The database directory must exist before SQLite opens the file.
-      const directory = dirname(resolvedPath);
-      void mkdir(directory, { recursive: true });
+      mkdirSync(dirname(resolvedPath), { recursive: true });
     }
 
     this.database = new DatabaseSync(resolvedPath);
@@ -47,12 +43,7 @@ export class RoleConfigStore {
       | undefined;
 
     if (!row) {
-      return {
-        guildId,
-        upperRoleIds: [],
-        staffRoleIds: [],
-        updatedAt: 0,
-      };
+      return { guildId, upperRoleIds: [], staffRoleIds: [], updatedAt: 0 };
     }
 
     return {
@@ -66,15 +57,14 @@ export class RoleConfigStore {
   setRoles(guildId: string, tier: RoleTier, roleIds: string[]): GuildRoleConfiguration {
     const uniqueRoleIds = [...new Set(roleIds)];
     const column = tier === "upper" ? "upper_role_ids" : "staff_role_ids";
-    const statement = this.database.prepare(`
+    this.database.prepare(`
       INSERT INTO guild_role_config (guild_id, ${column}, updated_at)
       VALUES (?, ?, ?)
       ON CONFLICT(guild_id) DO UPDATE SET
         ${column} = excluded.${column},
         updated_at = excluded.updated_at
-    `);
+    `).run(guildId, JSON.stringify(uniqueRoleIds), Date.now());
 
-    statement.run(guildId, JSON.stringify(uniqueRoleIds), Date.now());
     return this.get(guildId);
   }
 
