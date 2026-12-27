@@ -175,12 +175,12 @@ async function handleLastWarnings(message: Message) {
     .setTitle(language === "ar" ? "🕘 آخر 10 تحذيرات في السيرفر" : "🕘 Last 10 server warnings")
     .setTimestamp();
   if (!records.length) {
-    embed.setDescription(language === "ar" ? "لا توجد تحذيرات مسجلة خلال آخر 4 أيام." : "No warnings recorded in the last four days.");
+    embed.setDescription(language === "ar" ? "لا توجد تحذيرات مسجلة في السيرفر." : "No warnings recorded in this server.");
   } else {
     embed.setDescription(language === "ar" ? "أحدث التحذيرات المسجلة في السيرفر:" : "Most recent warnings in this server:");
     for (const [index, warning] of records.entries()) {
       embed.addFields({
-        name: `#${index + 1} • <t:${Math.floor(warning.issuedAt / 1000)}:R>`,
+        name: `#${index + 1} • ${warning.status.toUpperCase()} • <t:${Math.floor(warning.issuedAt / 1000)}:R>`,
         value: `${language === "ar" ? "العضو" : "Member"}: <@${warning.memberId}> • ${language === "ar" ? "بواسطة" : "By"}: ${warning.moderatorId === "legacy" ? "Legacy" : `<@${warning.moderatorId}>`}\n${language === "ar" ? "السبب" : "Reason"}: ${(warning.reason || "—").slice(0, 700)}`,
       });
     }
