@@ -7,6 +7,7 @@ import { resolveAdminTier } from "../permissions/role-access.ts";
 import type { RoleConfigStore } from "../storage/role-config-store.ts";
 import { addWarning, getWarningCount, removeWarning, resetWarnings } from "../warnings/store.ts";
 import { canManageMemberByHierarchy } from "../moderation/hierarchy.ts";
+import { setAutoRole } from "../autorole/autorole.ts";
 
 function normalize(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase().replace(/[\s_\-]+/gu, " ").trim();
@@ -15,7 +16,7 @@ function normalize(value: string): string {
 /** Avoid a second model request for ordinary questions and coding chats. */
 export function isPotentialAIActionRequest(prompt: string): boolean {
   const text = normalize(prompt);
-  return /(?:^|\s)(?:اقفل|افتح|اقفللي|افتحلي|امنع|اسمح|غير|غيّر|بدل|بدّل|عدل|عدّل|اعمل|اعملي|انشئ|أنشئ|ضيف|اضف|احذف|امسح|شيل|ادي|اسحب|حذر|حذّر|انذر|ابند|بند|اطرد|تايم اوت|timeout|ban|unban|warn|unwarn|kick|nickname|rename|create|delete|remove|add|give|lock|unlock|say)(?:\s|$)|(?:رول|رولات|رتبة|رتب|قناة|قنوات|روم|رومات|عضو|العضو|شخص|مستخدم|السيرفر|server|channel|role|member|user)(?:\s|$)/iu.test(text);
+  return /(?:^|\s)(?:اقفل|افتح|اقفللي|افتحلي|امنع|اسمح|غير|غيّر|بدل|بدّل|عدل|عدّل|اعمل|اعملي|انشئ|أنشئ|ضيف|اضف|احذف|امسح|شيل|ادي|اسحب|حذر|حذّر|انذر|ابند|بند|اطرد|تايم اوت|timeout|ban|unban|warn|unwarn|kick|nickname|rename|create|delete|remove|add|give|lock|unlock|say|ظبط|خلّي|خلي|حدد|عيّن|انشر|ابعت|اكتب|نظم|رتب|configure|set|publish|post|write)(?:\s|$)|(?:رول|رولات|رتبة|رتب|قناة|قنوات|روم|رومات|تصنيف|تصنيفات|كاتيجوري|عضو|العضو|شخص|مستخدم|السيرفر|اوتو رول|autorole|server|channel|category|categories|role|member|user)(?:\s|$)/iu.test(text);
 }
 
 
@@ -217,6 +218,41 @@ export async function handleAIActionRequest(message, provider, prompt, roleConfi
         if (/^(?:everyone|@everyone)$/iu.test(roleName)) throw new Error("لا يمكن إنشاء أو تعديل رتبة everyone.");
         const created = await message.guild.roles.create({ name: roleName, reason });
         await message.reply({ content: `تم إنشاء الرتبة **${created.name}** بدون أي صلاحيات إضافية.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      case "create_category": {
+        requirePermission(message, PermissionFlagsBits.ManageChannels);
+        const categoryName = typeof plan.category === "string" ? plan.category.trim() : "";
+        if (!categoryName || categoryName.length > 100) throw new Error("اكتب اسم التصنيف (من 1 إلى 100 حرف).");
+        const existing = message.guild.channels.cache.find(item => item.type === ChannelType.GuildCategory && normalize(item.name) === normalize(categoryName));
+        if (existing) throw new Error("التصنيف موجود بالفعل.");
+        const created = await message.guild.channels.create({ name: categoryName.toLowerCase().replace(/\s+/g, "-"), type: ChannelType.GuildCategory, reason });
+        await message.reply({ content: "تم إنشاء التصنيف **" + created.name + "**.", allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      case "set_channel_topic": {
+        requirePermission(message, PermissionFlagsBits.ManageChannels);
+        if (!channel || !channel.isTextBased() || !("setTopic" in channel)) throw new Error("حدد قناة نصية صالحة.");
+        if (typeof plan.topic !== "string" || !plan.topic.trim() || plan.topic.length > 1024) throw new Error("اكتب وصف القناة (من 1 إلى 1024 حرف).");
+        await channel.setTopic(plan.topic.trim(), reason);
+        await message.reply({ content: "تم تحديث وصف <#" + channel.id + ">.", allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      case "set_auto_role": {
+        requirePermission(message, PermissionFlagsBits.ManageRoles);
+        const roleName = typeof plan.role === "string" ? plan.role.trim() : "";
+        if (!roleName) throw new Error("حدد اسم الرول المطلوب تعيينه كـAuto Role.");
+        let role = resolveRole(message, roleName);
+        if (!role) {
+          if (roleName.length > 100 || /^(?:everyone|@everyone)$/iu.test(roleName)) throw new Error("اسم الرول غير صالح.");
+          role = await message.guild.roles.create({ name: roleName, permissions: [], mentionable: false, reason });
+        }
+        const bot = message.guild.members.me;
+        if (!bot?.permissions.has(PermissionFlagsBits.ManageRoles) || role.managed || role.id === message.guild.id || role.position >= bot.roles.highest.position) {
+          throw new Error("البوت لا يستطيع تعيين هذا الرول. تأكد أن رتبة البوت أعلى منه وأن لديه Manage Roles.");
+        }
+        setAutoRole(message.guild, role);
+        await message.reply({ content: "تم تعيين **" + role.name + "** كرتبة تلقائية للأعضاء الجدد دون إضافة صلاحيات.", allowedMentions: { repliedUser: false } });
         return true;
       }
       case "create_channel": {
