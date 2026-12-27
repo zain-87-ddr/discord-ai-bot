@@ -1,21 +1,25 @@
 # Discord AI Bot
 
-A Discord bot foundation for member-facing AI conversations and separate senior/staff tools.
+A Discord bot foundation for member-facing AI conversations and separate senior/staff role configuration.
 
 ## Current status
 
 Implemented:
-- Discord message intake for bot mentions and replies.
-- Detection of the trailing `dm` marker for future AI responses.
+- Discord message intake for bot mentions and replies to the bot.
+- Trailing `dm` marker detection and private-message delivery path.
+- Per-member, per-server, per-channel conversation context with a bounded history.
+- Per-member request cooldown and prompt-length guard.
+- Provider-independent conversation service with Arabic/English language detection.
 - SQLite-backed, per-server role configuration.
 - Administrator-only `/setup_upper` and `/setup_staff` commands with multi-role selection.
-- Reusable role-tier resolution with senior administration taking precedence.
-- Type-checking and automated tests in GitHub Actions.
+- Senior administration precedence when a member has roles in both tiers.
+- Automated type-checking and tests in GitHub Actions.
 
-Not yet active:
-- AI replies, web research, and image generation. No AI provider is connected, and member messages are not sent to an external AI service.
-- Staff feature commands. The exact capabilities for each staff tier have not been defined.
-- Deployment/hosting. The bot has not been started with a live Discord token.
+Not active yet:
+- AI replies are intentionally disabled. No AI provider is connected, and member messages are not sent to an external AI service.
+- Web research and image generation.
+- Staff-tier actions; the exact capabilities have not been defined.
+- Conversation history is currently held in process memory and is cleared when the bot restarts.
 
 ## Requirements
 
@@ -26,24 +30,22 @@ Not yet active:
 
 ## Environment
 
-Copy `.env.example` to `.env` and fill in the values privately:
+Configure these values privately in the hosting provider's environment settings:
 
 - `DISCORD_TOKEN`: bot token.
 - `DISCORD_CLIENT_ID`: Discord application ID, needed to register slash commands.
 - `DISCORD_GUILD_ID`: optional test server ID. If omitted, commands are registered globally.
 - `DATABASE_PATH`: SQLite file path; default `./data/bot.sqlite`.
 
-Never commit `.env` or share bot tokens. In hosting, use the provider's secret/environment-variable settings.
+Never commit `.env` or share bot tokens. Keep secrets in the hosting provider's secret/environment-variable settings.
 
-## Install and run
+## Build and start
 
-```bash
-npm install
-npm run deploy:commands
-npm start
-```
+- Build command: `npm run build`
+- Start command: `npm start`
+- Branch: `main`
 
-For fast testing, set `DISCORD_GUILD_ID` to a test server before running the command deployment script.
+The hosting service should use Node.js 26 or newer and a persistent disk for the SQLite database.
 
 ## Database persistence
 
