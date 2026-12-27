@@ -54,12 +54,10 @@ export async function deliverConversationResponse(
     }
   }
 
-  await request.sourceMessage.reply({
-    content: chunks[0]!,
-    allowedMentions: { repliedUser: false },
-  });
-
-  for (const chunk of chunks.slice(1)) {
-    await request.sourceMessage.channel.send(chunk);
+  for (const chunk of chunks) {
+    await request.sourceMessage.reply({
+      content: chunk,
+      allowedMentions: { repliedUser: false },
+    });
   }
 }
