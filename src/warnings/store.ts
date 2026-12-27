@@ -36,7 +36,7 @@ async function loadStore(): Promise<WarningStore> {
     const raw = await readFile(dataPath, "utf8");
     // Older builds accidentally wrote the two literal characters "\n" after the JSON document.
     // Remove only that known trailing artifact; leave any other corruption visible instead of discarding data.
-    const normalized = raw.replace(/\\n\\s*$/u, "");
+    const normalized = raw.replace(/\\n\s*$/u, "");
     const parsed: unknown = JSON.parse(normalized);
     if (!isRecord(parsed)) throw new Error(`Warning store must contain a JSON object: ${dataPath}`);
     const store: WarningStore = {};
