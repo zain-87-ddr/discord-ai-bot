@@ -9,6 +9,7 @@ import { hasBotPermission } from "../permissions/permissions.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { addWarning, getWarningCount, getWarningRecords, removeWarning, resetWarnings } from "../warnings/store.ts";
 import { sendWarnLog, sendMaxWarningLog } from "../logs/index.ts";
+import { getWarningAction, WARNING_TIMEOUT_MS } from "../warnings/policy.ts";
 
 type ModerationPermission =
   | "moderation.warn"
@@ -133,12 +134,13 @@ export async function handleModerationInteraction(i: ChatInputCommandInteraction
       }
       const count = await addWarning(i.guild.id, pair.target.id, pair.actor.id, reason);
       let action = "";
-      if (count === 9) {
+      const warningAction = getWarningAction(count);
+      if (warningAction === "ban") {
         await pair.target.ban({ reason: "Reached nine cumulative warnings within the four-day warning window." });
         action = t("تم حظر العضو تلقائيًا بعد 9 تحذيرات.", "Member automatically banned after 9 warnings.");
         await sendMaxWarningLog(i.guild, pair.target.user.username, pair.target.toString(), pair.target.id, pair.actor.toString());
-      } else if (count === 3 || count === 6) {
-        await pair.target.timeout(30 * 60 * 1000, `Reached ${count} cumulative warnings`);
+      } else if (warningAction === "timeout") {
+        await pair.target.timeout(WARNING_TIMEOUT_MS, `Reached ${count} cumulative warnings`);
         action = t("تم تطبيق تايم أوت لمدة 30 دقيقة. التحذيرات لم يتم تصفيرها.", "A 30-minute timeout was applied. Warnings were not reset.");
       }
       await sendWarnLog(i.guild, pair.target.user.username, pair.target.toString(), pair.target.id, pair.actor.toString(), reason, count);
@@ -153,7 +155,7 @@ export async function handleModerationInteraction(i: ChatInputCommandInteraction
       const count = await removeWarning(i.guild.id, pair.target.id);
       await i.reply(v2Components(count === 0
         ? `## ℹ️ ${t("لا يوجد تحذيرات لإزالتها", "There are no active warnings to remove")}\n${t("العضو", "Member")}: ${pair.target}`
-        : `## ✅ ${t("تم إزالة تحذير", "Warning removed")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("التحذيرات المتبقية", "Remaining warnings")}: **${count}/3**`));
+        : `## ✅ ${t("تم إزالة تحذير", "Warning removed")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("التحذيرات المتبقية", "Remaining warnings")}: **${count}/9**`));
       return true;
     }
 
