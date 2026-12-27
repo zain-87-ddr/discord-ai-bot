@@ -1,0 +1,193 @@
+// @ts-nocheck
+import {
+  ChannelType,
+  PermissionFlagsBits,
+} from "discord.js";
+import { hasBotPermission } from "../permissions/permissions.ts";
+import { addWarning, getWarningCount, removeWarning, resetWarnings } from "../warnings/store.ts";
+import { canManageMemberByHierarchy } from "../moderation/hierarchy.ts";
+
+function normalize(value: string): string {
+  return value.normalize("NFKC").toLocaleLowerCase().replace(/[\\s_\\-]+/gu, " ").trim();
+}
+
+function resolveMember(message, target) {
+  if (!target) return message.mentions.members?.first() ?? null;
+  const id = target.match(/^<@!?(\\d{17,20})>$/)?.[1] ?? target.match(/\\b(\\d{17,20})\\b/)?.[1];
+  if (id) return message.guild.members.cache.get(id) ?? null;
+  const key = normalize(target.replace(/^@/, ""));
+  const matches = message.guild.members.cache.filter(member =>
+    [member.user.username, member.user.globalName, member.displayName].filter(Boolean).some(name => normalize(name) === key)
+  );
+  return matches.size === 1 ? matches.first() : null;
+}
+
+function resolveChannel(message, target) {
+  if (!target || /^(?:دي|هنا|this|here|current channel)$/iu.test(target.trim())) return message.channel;
+  const id = target.match(/^<#(\\d{17,20})>$/)?.[1] ?? target.match(/\\b(\\d{17,20})\\b/)?.[1];
+  if (id) return message.guild.channels.cache.get(id) ?? null;
+  const key = normalize(target.replace(/^#/, ""));
+  const matches = message.guild.channels.cache.filter(channel => normalize(channel.name) === key);
+  return matches.size === 1 ? matches.first() : null;
+}
+
+function resolveRole(message, target) {
+  if (!target) return null;
+  const id = target.match(/^<@&(\\d{17,20})>$/)?.[1] ?? target.match(/\\b(\\d{17,20})\\b/)?.[1];
+  if (id) return message.guild.roles.cache.get(id) ?? null;
+  const key = normalize(target.replace(/^@/, ""));
+  const matches = message.guild.roles.cache.filter(role => normalize(role.name) === key);
+  return matches.size === 1 ? matches.first() : null;
+}
+
+function contextFor(message): string {
+  const members = message.guild.members.cache
+    .filter(member => !member.user.bot)
+    .map(member => `${member.displayName} (@${member.user.username}) [${member.id}]`)
+    .slice(0, 80);
+  const channels = message.guild.channels.cache
+    .map(channel => `#${channel.name} [${channel.id}]`)
+    .slice(0, 80);
+  const roles = message.guild.roles.cache
+    .filter(role => role.id !== message.guild.id)
+    .map(role => `@${role.name} [${role.id}]`)
+    .slice(0, 80);
+  const mentions = message.mentions.members?.map(member => `${member.displayName} [${member.id}]`) ?? [];
+  return [
+    `Guild: ${message.guild.name}`,
+    `Current channel: #${message.channel.name} [${message.channelId}]`,
+    `Explicitly mentioned members: ${mentions.join(", ") || "none"}`,
+    `Members: ${members.join("; ")}`,
+    `Channels: ${channels.join("; ")}`,
+    `Roles: ${roles.join("; ")}`,
+  ].join("\\n");
+}
+
+function requirePermission(message, botPermission, discordPermission) {
+  if (!message.member.permissions.has(discordPermission)) {
+    throw new Error("مش معاك صلاحية Discord المطلوبة لتنفيذ الطلب ده.");
+  }
+  if (botPermission && !hasBotPermission(message.guild.id, message.member, botPermission)) {
+    throw new Error("الرتبة بتاعتك مش مفعّل لها الإذن ده في Permission Manager.");
+  }
+  const bot = message.guild.members.me;
+  if (!bot?.permissions.has(discordPermission)) {
+    throw new Error("البوت نفسه مش معاه صلاحية Discord المطلوبة.");
+  }
+}
+
+export async function handleAIActionRequest(message, provider, prompt): Promise<boolean> {
+  if (!message.guild || !message.member || !provider?.generateActionPlan) return false;
+  const plan = await provider.generateActionPlan(prompt, contextFor(message));
+  if (!plan || plan.action === "none") {
+    if (plan?.reply) await message.reply({ content: plan.reply, allowedMentions: { repliedUser: false } });
+    return Boolean(plan?.reply);
+  }
+
+  const reason = (typeof plan.reason === "string" && plan.reason.trim()) ? plan.reason.trim().slice(0, 500) : "Requested through the AI assistant";
+  const target = resolveMember(message, plan.target);
+  const channel = resolveChannel(message, plan.channel);
+
+  try {
+    switch (plan.action) {
+      case "lock_channel":
+      case "unlock_channel": {
+        requirePermission(message, plan.action === "lock_channel" ? "channels.lock" : "channels.unlock", PermissionFlagsBits.ManageChannels);
+        if (!channel?.permissionOverwrites || !channel.isTextBased()) throw new Error("مش قادر أحدد قناة نصية صالحة. اعمل منشن للقناة أو وضّح اسمها.");
+        await channel.permissionOverwrites.edit(message.guild.roles.everyone, {
+          SendMessages: plan.action === "lock_channel" ? false : null,
+        }, { reason });
+        await message.reply({ content: plan.action === "lock_channel" ? `تم قفل <#${channel.id}>.` : `تم فتح <#${channel.id}>.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      case "nickname": {
+        requirePermission(message, "members.nickname", PermissionFlagsBits.ManageNicknames);
+        if (!target) throw new Error("مش قادر أحدد العضو. اعمله منشن أو اكتب اسمه بشكل واضح.");
+        if (!plan.value?.trim() || plan.value.trim().length > 32) throw new Error("اكتب الاسم الجديد، ويكون 32 حرف أو أقل.");
+        if (!canManageMemberByHierarchy(message.member, target) || target.roles.highest.position >= message.guild.members.me.roles.highest.position) throw new Error("ترتيب الرتب لا يسمح بتغيير اسم العضو ده.");
+        await target.setNickname(plan.value.trim(), reason);
+        await message.reply({ content: `تم تغيير اسم ${target} إلى **${plan.value.trim()}**.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      case "warn":
+      case "unwarn":
+      case "timeout":
+      case "untimeout":
+      case "ban": {
+        if (!target) throw new Error("مش قادر أحدد العضو. اعمله منشن أو اكتب اسمه بشكل واضح.");
+        if (!canManageMemberByHierarchy(message.member, target)) throw new Error("مش مسموح لك تتخذ إجراء على العضو ده بسبب ترتيب الرتب.");
+        if (target.roles.highest.position >= message.guild.members.me.roles.highest.position) throw new Error("رتبة العضو أعلى من رتبة البوت أو مساوية لها.");
+        if (plan.action === "warn") {
+          requirePermission(message, "moderation.warn", PermissionFlagsBits.ModerateMembers);
+          const count = await addWarning(message.guild.id, target.id);
+          if (count >= 3) {
+            await target.timeout(30 * 60_000, "Reached three active warnings");
+            await resetWarnings(message.guild.id, target.id);
+            await message.reply({ content: `تم تحذير ${target}، ووصل للتحذير الثالث؛ تم تطبيق تايم أوت 30 دقيقة.`, allowedMentions: { repliedUser: false } });
+          } else {
+            await message.reply({ content: `تم إعطاء ${target} تحذير. عدد التحذيرات: ${count}/3.`, allowedMentions: { repliedUser: false } });
+          }
+          return true;
+        }
+        if (plan.action === "unwarn") {
+          requirePermission(message, "moderation.unwarn", PermissionFlagsBits.ModerateMembers);
+          const count = await removeWarning(message.guild.id, target.id);
+          await message.reply({ content: count ? `تم إزالة تحذير من ${target}. المتبقي: ${count}/3.` : `مفيش تحذيرات نشطة لـ ${target}.`, allowedMentions: { repliedUser: false } });
+          return true;
+        }
+        if (plan.action === "timeout") {
+          requirePermission(message, "moderation.timeout", PermissionFlagsBits.ModerateMembers);
+          const minutes = Number(plan.minutes);
+          if (!Number.isInteger(minutes) || minutes < 1 || minutes > 40320) throw new Error("حدد مدة تايم أوت من دقيقة إلى 28 يوم.");
+          await target.timeout(minutes * 60_000, reason);
+          await message.reply({ content: `تم تطبيق تايم أوت على ${target} لمدة ${minutes} دقيقة.`, allowedMentions: { repliedUser: false } });
+          return true;
+        }
+        if (plan.action === "untimeout") {
+          requirePermission(message, "moderation.untimeout", PermissionFlagsBits.ModerateMembers);
+          await target.timeout(null, reason);
+          await message.reply({ content: `تم إزالة التايم أوت عن ${target}.`, allowedMentions: { repliedUser: false } });
+          return true;
+        }
+        requirePermission(message, "moderation.ban", PermissionFlagsBits.BanMembers);
+        await target.ban({ reason });
+        await message.reply({ content: `تم حظر ${target.user.tag}.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      case "give_role":
+      case "remove_role": {
+        requirePermission(message, plan.action === "give_role" ? "roles.give" : "roles.remove", PermissionFlagsBits.ManageRoles);
+        if (!target) throw new Error("مش قادر أحدد العضو. اعمله منشن أو اكتب اسمه بوضوح.");
+        if (!canManageMemberByHierarchy(message.member, target) || target.roles.highest.position >= message.guild.members.me.roles.highest.position) throw new Error("ترتيب الرتب لا يسمح بتعديل رتب العضو ده.");
+        const role = resolveRole(message, plan.role);
+        if (!role || role.id === message.guild.id || role.managed) throw new Error("مش قادر أحدد الرتبة المطلوبة.");
+        if (role.position >= message.guild.members.me.roles.highest.position) throw new Error("رتبة البوت لازم تكون أعلى من الرتبة المطلوبة.");
+        if (plan.action === "give_role") await target.roles.add(role, reason);
+        else await target.roles.remove(role, reason);
+        await message.reply({ content: plan.action === "give_role" ? `تم إعطاء ${role} إلى ${target}.` : `تم إزالة ${role} من ${target}.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      case "rename_channel": {
+        requirePermission(message, null, PermissionFlagsBits.ManageChannels);
+        if (!channel) throw new Error("مش قادر أحدد القناة.");
+        if (!plan.value?.trim()) throw new Error("اكتب الاسم الجديد للقناة.");
+        await channel.setName(plan.value.trim().toLowerCase().replace(/\\s+/g, "-").slice(0, 100), reason);
+        await message.reply({ content: `تم تغيير اسم القناة إلى **${channel.name}**.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      case "create_channel": {
+        requirePermission(message, null, PermissionFlagsBits.ManageChannels);
+        if (!plan.value?.trim()) throw new Error("اكتب اسم القناة المطلوبة.");
+        const type = plan.channel_type === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
+        const created = await message.guild.channels.create({ name: plan.value.trim().toLowerCase().replace(/\\s+/g, "-").slice(0, 100), type, reason });
+        await message.reply({ content: `تم إنشاء القناة ${created}.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      default:
+        return false;
+    }
+  } catch (error) {
+    await message.reply({ content: error instanceof Error ? error.message : "فشل تنفيذ الطلب.", allowedMentions: { repliedUser: false } });
+    return true;
+  }
+}
