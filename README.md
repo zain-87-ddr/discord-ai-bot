@@ -8,6 +8,9 @@ A multi-server Discord bot combining conversational AI, tournament registration,
 - Arabic and English AI conversations by mentioning/replying to the bot in servers, or messaging the bot directly in DMs; add `dm` at the end of a server message for a private response.\n- Persistent per-user conversation history in SQLite (last 20 messages per channel, 30-day retention).\n- Code-focused responses: fenced code blocks are also delivered as downloadable source files; multi-file answers should use headers such as `\\`\\`\\`ts path=src/example.ts`.\n- AI action planning is only invoked for likely management requests, avoiding an unnecessary second model call for normal questions and programming chats.
 - Per-member, per-server, per-channel conversation context and request cooldowns.
 - Cloudflare Workers AI provider integration.
+- AI image generation from natural-language requests using FLUX.1 schnell.
+- Image understanding and visual question answering for Discord image attachments using Moondream 3.1.
+- Optional image editing of attached images using FLUX 3.1 Image; this is disabled by default because the provider is billed separately.
 - Tournament setup, open/close controls, registration buttons, DM applications, staff review, participant roles, archive previews, and safe channel/role deletion previews.
 - Administrator-approved role/channel setup planning.
 
@@ -57,8 +60,17 @@ The bot uses Cloudflare Workers AI through its REST API. Add these values privat
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN`
 - Optional `CLOUDFLARE_AI_MODEL`
+- Optional `CLOUDFLARE_IMAGE_EDITING_ENABLED=true` to enable FLUX 3.1 image editing after the account owner has reviewed its separate provider pricing. Leave unset to keep image editing disabled.
 
 Default model: `@cf/google/gemma-4-26b-a4b-it`. AI remains disabled until both required credentials are present. Do not commit tokens to GitHub or post them in Discord. Keep the account on the free plan if paid usage is not intended, and have the account owner review Cloudflare's current terms and pricing.
+
+
+### AI image features
+
+- Mention the bot or reply to it with a request such as `اعمل صورة لتنين في مدينة مستقبلية` to generate an image.
+- Attach a PNG, JPG, or WebP image and ask a question to get a visual analysis or description.
+- Attach an image and describe the changes you want to request an edit. Editing stays disabled until the account owner explicitly sets `CLOUDFLARE_IMAGE_EDITING_ENABLED=true`; FLUX 3.1 Image has separate provider pricing.
+- Image attachments are limited to 8 MB. Generated files are limited to Discord upload size. GIF and other formats are not currently supported for visual analysis.
 
 ## Slash-command deployment
 
