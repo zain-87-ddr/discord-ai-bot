@@ -14,6 +14,8 @@ test("recognizes natural-language moderation and channel-management requests", (
     "ظبط الاوتو رول على Member",
     "set the auto role to Member",
     "اكتب وصف لقناة القوانين",
+    "غير لون رول المشرفين للأزرق",
+    "edit role Moderator color to #5865F2",
   ]) {
     assert.equal(isPotentialAIActionRequest(prompt), true, prompt);
   }
