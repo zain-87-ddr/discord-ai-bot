@@ -139,7 +139,7 @@ export default function Home() {
     document.documentElement.lang = language === "ar" ? "ar" : "en";
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
     document.body.dataset.language = language;
-    const root = document.querySelector(".dashboard");
+    const root = document.querySelector<HTMLElement>(".dashboard");
     if (!root) return;
     localizeDashboard(root, language);
     const observer = new MutationObserver(() => localizeDashboard(root as HTMLElement, language));
