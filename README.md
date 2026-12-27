@@ -70,7 +70,7 @@ Default model: `@cf/google/gemma-4-26b-a4b-it`. AI remains disabled until both r
 - Mention the bot or reply to it with a request such as `اعمل صورة لتنين في مدينة مستقبلية` to generate an image.
 - Attach a PNG, JPG, or WebP image and ask a question to get a visual analysis or description.
 - Attach an image and describe the changes you want to request an edit. Editing stays disabled until the account owner explicitly sets `CLOUDFLARE_IMAGE_EDITING_ENABLED=true`; FLUX 3.1 Image has separate provider pricing.
-- Image attachments are limited to 8 MB. Generated files are limited to Discord upload size. GIF and other formats are not currently supported for visual analysis.
+- The bot processes the first image attachment in each request. Image attachments are limited to 8 MB. Generated files are limited to Discord upload size. GIF and other formats are not currently supported for visual analysis.
 
 ## Slash-command deployment
 
