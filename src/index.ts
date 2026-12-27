@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from "discord.js";
+import { Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits, REST, Routes } from "discord.js";
 import { handleRoleSetupInteraction, roleSetupCommands } from "./commands/role-setup.js";
 import { handlePingInteraction, pingCommand } from "./commands/ping.js";
 import { getConversationRequest } from "./discord/message-intake.js";
@@ -8,6 +8,7 @@ import { handleConversationRequest } from "./ai/conversation-service.js";
 import { ConversationContextStore } from "./ai/conversation-context.js";
 import { createCloudflareAIProvider } from "./ai/cloudflare-provider.js";
 import { RoleConfigStore } from "./storage/role-config-store.js";
+import { createServerPlanPreview, handleServerPlanInteraction, isServerManagementRequest } from "./discord/server-manager.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
 const clientId = process.env.DISCORD_CLIENT_ID?.trim();
@@ -27,6 +28,7 @@ client.once(Events.ClientReady, (readyClient) => {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    if (interaction.isButton() && await handleServerPlanInteraction(interaction)) return;
     if (interaction.isChatInputCommand() && await handlePingInteraction(interaction)) return;
     await handleRoleSetupInteraction(interaction, roleConfigStore);
   } catch (error) {
@@ -50,6 +52,14 @@ client.on(Events.MessageCreate, async (message) => {
     }
     if (!aiProvider) {
       await message.reply({ content: "الـAI لسه مش متوصل. إعدادات الخدمة مش مكتملة.", allowedMentions: { repliedUser: false } });
+      return;
+    }
+    if (isServerManagementRequest(request.prompt)) {
+      if (!message.member?.permissions.has(PermissionFlagsBits.Administrator)) {
+        await message.reply({ content: "إنشاء القنوات والرولات وتعديل تنظيم السيرفر متاح لمديري السيرفر فقط.", allowedMentions: { repliedUser: false } });
+        return;
+      }
+      await createServerPlanPreview(message, aiProvider, request.prompt);
       return;
     }
     await handleConversationRequest(request, { provider: aiProvider, contextStore: conversationContextStore });
