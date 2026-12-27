@@ -2,6 +2,7 @@ import "dotenv/config";
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits, REST, Routes } from "discord.js";
 import { handleRoleSetupInteraction, roleSetupCommands } from "./commands/role-setup.js";
 import { handlePingInteraction, pingCommand } from "./commands/ping.js";
+import { handleModerationInteraction, moderationCommands } from "./commands/moderation.js";
 import { handleTournamentInteraction, handleTournamentDMMessage, handleTournamentTextRequest, tournamentCommands } from "./commands/tournament.js";
 import { TournamentStore } from "./storage/tournament-store.js";
 import { getConversationRequest } from "./discord/message-intake.js";
@@ -38,6 +39,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && await handleTournamentArchiveInteraction(interaction)) return;
     if (interaction.isButton() && await handleServerPlanInteraction(interaction)) return;
     if (interaction.isChatInputCommand() && await handlePingInteraction(interaction)) return;
+    if (interaction.isChatInputCommand() && await handleModerationInteraction(interaction)) return;
     await handleRoleSetupInteraction(interaction, roleConfigStore);
   } catch (error) {
     console.error("Failed to process interaction:", error);
@@ -102,7 +104,7 @@ process.once("SIGTERM", () => shutdown("SIGTERM"));
 
 if (clientId) {
   const rest = new REST({ version: "10" }).setToken(token);
-  const commandBody = [...roleSetupCommands, pingCommand, ...tournamentCommands].map((command) => command.toJSON());
+  const commandBody = [...roleSetupCommands, pingCommand, ...tournamentCommands, ...moderationCommands].map((command) => command.toJSON());
   try {
     if (guildId) {
       await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commandBody });
