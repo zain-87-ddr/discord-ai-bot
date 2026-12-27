@@ -14,6 +14,9 @@ export type ServerPlanChannel = {
   name: string;
   type: "text" | "voice";
   topic?: string;
+  color?: string;
+  hoist?: boolean;
+  mentionable?: boolean;
   visibleTo?: string[];
 };
 export type ServerPlanCategory = { name: string; channels: ServerPlanChannel[] };
@@ -25,7 +28,7 @@ export type ServerPlan = {
 };
 
 export type AIActionPlan = {
-  action: "none" | "lock_channel" | "unlock_channel" | "nickname" | "warn" | "unwarn" | "timeout" | "untimeout" | "ban" | "give_role" | "remove_role" | "rename_channel" | "create_channel" | "create_role" | "say" | "create_category" | "set_channel_topic" | "set_auto_role";
+  action: "none" | "lock_channel" | "unlock_channel" | "nickname" | "warn" | "unwarn" | "timeout" | "untimeout" | "ban" | "give_role" | "remove_role" | "rename_channel" | "create_channel" | "create_role" | "say" | "create_category" | "set_channel_topic" | "set_auto_role" | "edit_role";
   target?: string;
   channel?: string;
   role?: string;
