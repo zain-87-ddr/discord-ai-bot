@@ -198,6 +198,7 @@ async function handleLastWarnings(message: Message) {
 
 export function registerWarningSystem(client: Client) {
   setWarningResetNotifier(async (guildId, memberId) => {
+    if (!client.isReady()) await new Promise<void>((resolve) => client.once(Events.ClientReady, () => resolve()));
     const guild = await client.guilds.fetch(guildId).catch(() => null);
     if (!guild) return;
     const user = await client.users.fetch(memberId).catch(() => null);
