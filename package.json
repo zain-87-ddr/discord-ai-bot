@@ -1,0 +1,23 @@
+{
+  "name": "discord-ai-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An AI-powered Discord bot with safe, approval-based server management.",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "discord.js": "^14.29.0",
+    "dotenv": "^17.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "typescript": "^7.1.2"
+  }
+}
