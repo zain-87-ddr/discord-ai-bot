@@ -8,7 +8,7 @@ import type { TournamentStore } from "../storage/tournament-store.js";
 type PendingArchive = { ownerId: string; guildId: string; channelIds: string[]; expiresAt: number };
 const pending = new Map<string, PendingArchive>();
 const tournamentWords = /(?:بطول|tournament|tourneys?)/i;
-const archiveWords = /(?:احذف|حذف|امسح|مسح|شيل|إزالة|ازالة|ارشف|أرشف|archive|delete|remove)/i;
+const archiveWords = /(?:ارشف|أرشف|أرشفة|انقل.*الأرشيف|archive)/i;
 
 function isArchivableChannel(channel: GuildBasedChannel): boolean {
   return [
