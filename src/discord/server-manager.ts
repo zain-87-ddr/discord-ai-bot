@@ -17,7 +17,7 @@ export function isServerManagementRequest(prompt: string): boolean {
   // Route only explicit infrastructure-creation requests here.
   // Tournament announcements, applications, rules, results and other follow-up tasks
   // must stay in the normal assistant flow instead of generating another server layout.
-  return /(?:اعمل|أنشئ|انشئ|ضيف|اضف|سوّي|جهز|جهّز|create|add|make|set up)\s*(?:لي\s*)?(?:(?:رومات|روم|قنوات|قناة|رولات|رول|تصنيفات|كاتيجوري|category|channels?|roles?|categories?)\b)|(?:جهز|جهّز|نظم|نظّم|اعمل|أنشئ|انشئ)\s+(?:السيرفر|سيرفر|server)(?:\s|$)|(?:create|set up)\s+(?:a\s+)?(?:discord\s+)?(?:server|channels?|roles?|categories?)\b|server\s+(?:setup|structure)\b/i.test(text);
+  return /(?:جهز|جهّز|جهزلي|جهّزلي|نظّم|نظم|رتّب|رتب|اعمل|اعملي|أنشئ|انشئ|ابني|بني|setup|organize|configure|build|create|set up)[\\s\\S]*(?:السيرفر|سيرفر|server)|(?:اعمل|اعملي|ضيف|اضف|أنشئ|انشئ|create|add|make|set up)[\\s\\S]*(?:رومات|روم|قنوات|قناة|رولات|رول|تصنيفات|كاتيجوري|category|channels?|roles?|categories?)|server\\s+(?:setup|structure)\\b/i.test(text);
 }
 
 function validatePlan(value: ServerPlan): ServerPlan {
@@ -25,8 +25,8 @@ function validatePlan(value: ServerPlan): ServerPlan {
       !Array.isArray(value.roles) || !Array.isArray(value.categories)) {
     throw new Error("The AI returned an invalid server plan.");
   }
-  if (value.roles.length > 8 || value.categories.length > 6 ||
-      value.categories.reduce((sum, category) => sum + (Array.isArray(category.channels) ? category.channels.length : 99), 0) > 12) {
+  if (value.roles.length > 20 || value.categories.length > 12 ||
+      value.categories.reduce((sum, category) => sum + (Array.isArray(category.channels) ? category.channels.length : 99), 0) > 60) {
     throw new Error("The proposed server plan is larger than the allowed limits.");
   }
   const cleanName = (name: unknown): string => {
