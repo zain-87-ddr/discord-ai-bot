@@ -150,7 +150,7 @@ export async function handleServerPlanInteraction(interaction: ButtonInteraction
     for (const role of pending.plan.roles) {
       const created = await guild.roles.create({
         name: role.name,
-        ...(role.color ? { color: role.color } : {}),
+        ...(role.color ? { color: Number.parseInt(role.color.slice(1), 16) } : {}),
         permissions: [],
         mentionable: false,
         reason: `AI server setup requested by ${interaction.user.tag}`,
