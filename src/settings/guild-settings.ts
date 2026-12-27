@@ -20,6 +20,8 @@ export type GuildLanguage = "ar" | "en";
 export type GuildSettings = {
   language?: GuildLanguage;
   welcomeChannelId?: string;
+  welcomeRulesChannelId?: string;
+  welcomeMessageTemplate?: string;
   autoRoleRoleId?: string;
   setupCompletedAt?: number;
   updatedAt?: number;
@@ -71,6 +73,8 @@ async function loadStore(): Promise<GuildSettingsStore> {
 
       const language = rawSettings.language;
       const welcomeChannelId = rawSettings.welcomeChannelId;
+      const welcomeRulesChannelId = rawSettings.welcomeRulesChannelId;
+      const welcomeMessageTemplate = rawSettings.welcomeMessageTemplate;
       const autoRoleRoleId = rawSettings.autoRoleRoleId;
 
       if (
@@ -86,6 +90,12 @@ async function loadStore(): Promise<GuildSettingsStore> {
         ...(language === undefined ? {} : { language }),
         ...(typeof welcomeChannelId === "string"
           ? { welcomeChannelId }
+          : {}),
+        ...(typeof welcomeRulesChannelId === "string"
+          ? { welcomeRulesChannelId }
+          : {}),
+        ...(typeof welcomeMessageTemplate === "string"
+          ? { welcomeMessageTemplate }
           : {}),
         ...(typeof autoRoleRoleId === "string"
           ? { autoRoleRoleId }
@@ -203,6 +213,27 @@ export function setWelcomeChannelId(
 
     store[guildId] = updated;
 
+    return { ...updated };
+  });
+}
+
+export function setWelcomeSystemConfig(
+  guildId: string,
+  channelId: string,
+  rulesChannelId: string,
+  messageTemplate: string,
+): Promise<GuildSettings> {
+  return updateStore((store) => {
+    const now = Date.now();
+    const previous = store[guildId] ?? {};
+    const updated: GuildSettings = {
+      ...previous,
+      welcomeChannelId: channelId,
+      welcomeRulesChannelId: rulesChannelId,
+      welcomeMessageTemplate: messageTemplate,
+      updatedAt: now,
+    };
+    store[guildId] = updated;
     return { ...updated };
   });
 }
