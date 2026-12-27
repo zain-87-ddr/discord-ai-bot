@@ -12,6 +12,13 @@ function normalize(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase().replace(/[\s_\-]+/gu, " ").trim();
 }
 
+/** Avoid a second model request for ordinary questions and coding chats. */
+export function isPotentialAIActionRequest(prompt: string): boolean {
+  const text = normalize(prompt);
+  return /(?:^|\\s)(?:اقفل|افتح|اقفللي|افتحلي|امنع|اسمح|غير|غيّر|بدل|بدّل|عدل|عدّل|اعمل|اعملي|انشئ|أنشئ|ضيف|اضف|احذف|امسح|شيل|ادي|اسحب|حذر|حذّر|انذر|ابند|بند|اطرد|تايم اوت|timeout|ban|unban|warn|unwarn|kick|nickname|rename|create|delete|remove|add|give|lock|unlock|say)(?:\\s|$)|(?:رول|رولات|رتبة|رتب|قناة|قنوات|روم|رومات|عضو|العضو|شخص|مستخدم|السيرفر|server|channel|role|member|user)(?:\\s|$)/iu.test(text);
+}
+
+
 async function resolveMember(message, target) {
   if (!target) return message.mentions.members?.first() ?? null;
   const id = target.match(/^<@!?(\d{17,20})>$/)?.[1] ?? target.match(/\b(\d{17,20})\b/)?.[1];
