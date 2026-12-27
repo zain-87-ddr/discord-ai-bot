@@ -16,11 +16,20 @@ type PendingPlan = { ownerId: string; guildId: string; plan: ServerPlan; expires
 const pendingPlans = new Map<string, PendingPlan>();
 
 export function isServerManagementRequest(prompt: string): boolean {
-  const text = prompt.trim().toLowerCase();
-  // Route only explicit infrastructure-creation requests here.
-  // Tournament announcements, applications, rules, results and other follow-up tasks
-  // must stay in the normal assistant flow instead of generating another server layout.
-  return /(?:جهز|جهّز|جهزلي|جهّزلي|نظّم|نظم|رتّب|رتب|اعمل|اعملي|أنشئ|انشئ|ابني|بني|setup|organize|configure|build|create|set up)[\\s\\S]*(?:السيرفر|سيرفر|server)|(?:اعمل|اعملي|ضيف|اضف|أنشئ|انشئ|create|add|make|set up)[\\s\\S]*(?:رومات|روم|قنوات|قناة|رولات|رول|تصنيفات|كاتيجوري|category|channels?|roles?|categories?)|server\\s+(?:setup|structure)\\b/i.test(text);
+  const text = prompt.normalize("NFKC").toLocaleLowerCase()
+    .replace(/[ًٌٍَُِّْـ]/gu, "")
+    .replace(/[أإآ]/gu, "ا")
+    .replace(/\s+/gu, " ")
+    .trim();
+
+  const setupIntent = /(?:جهز|تجهز|جهزلي|جهزوا|نظم|رتب|اعمل|اعملي|تعمل|تعملي|عايزك|محتاجك|ابني|انشئ|ضيف|اضف|ظبط|configure|organize|setup|set up|build|create|make)/iu.test(text);
+  const serverTarget = /(?:السيرفر|سيرفر|server)/iu.test(text);
+  const serverComponents = /(?:رولات|رول|رتب|رتبة|قنوات|قناة|رومات|روم|تشانلات|channels?|roles?|categories?|اوتو رول|autorole|تصنيفات)/iu.test(text);
+
+  // A full server setup can be phrased conversationally and may list several
+  // requested features without using a fixed "setup server" command.
+  if (serverTarget && (setupIntent || serverComponents)) return true;
+  return setupIntent && serverComponents;
 }
 
 function validatePlan(value: ServerPlan): ServerPlan {
