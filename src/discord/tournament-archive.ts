@@ -108,7 +108,7 @@ export async function handleTournamentArchiveInteraction(interaction: ButtonInte
     let moved = 0;
     const skipped: string[] = [];
     for (const channelId of item.channelIds) {
-      const channel = await guild.channels.fetch(channelId).catch(() => null);
+      const channel = await guild.channels.fetch(channelId).catch(() => null) as NonThreadGuildBasedChannel | null;
       if (!channel || !isArchivableChannel(channel)) { skipped.push(channelId); continue; }
       await channel.setParent(archive.id, { lockPermissions: false, reason: `Tournament archive approved by ${interaction.user.tag}` });
       moved++;
