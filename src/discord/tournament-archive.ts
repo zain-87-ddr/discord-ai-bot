@@ -1,7 +1,7 @@
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits,
 } from "discord.js";
-import type { ButtonInteraction, Message, NonThreadGuildBasedChannel } from "discord.js";
+import type { ButtonInteraction, Message, NonThreadNonThreadGuildBasedChannel } from "discord.js";
 import { randomUUID } from "node:crypto";
 import type { TournamentStore } from "../storage/tournament-store.js";
 
@@ -10,7 +10,7 @@ const pending = new Map<string, PendingArchive>();
 const tournamentWords = /(?:بطول|tournament|tourneys?)/i;
 const archiveWords = /(?:ارشف|أرشف|أرشفة|انقل.*الأرشيف|archive)/i;
 
-function isArchivableChannel(channel: GuildBasedChannel): boolean {
+function isArchivableChannel(channel: NonThreadGuildBasedChannel): boolean {
   return [
     ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildAnnouncement,
     ChannelType.GuildForum, ChannelType.GuildStageVoice,
@@ -32,7 +32,7 @@ export async function createTournamentArchivePreview(message: Message, store: To
   const config = store.getConfig(guild.id);
   const protectedIds = new Set([config?.registrationChannelId, config?.reviewChannelId].filter((id): id is string => Boolean(id)));
   const channels = await guild.channels.fetch();
-  const all = [...channels.values()].filter((channel): channel is GuildBasedChannel => Boolean(channel));
+  const all = [...channels.values()].filter((channel): channel is NonThreadGuildBasedChannel => Boolean(channel));
   const categories = all.filter((channel) => channel.type === ChannelType.GuildCategory);
   const candidates = all.filter((channel) => {
     if (!isArchivableChannel(channel) || protectedIds.has(channel.id)) return false;
