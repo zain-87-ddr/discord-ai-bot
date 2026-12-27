@@ -33,7 +33,9 @@ function isImageAttachment(attachment: Attachment): boolean {
 }
 
 function generationIntent(prompt: string): boolean {
-  return /(?:اعمل|اعملي|صمم|صممي|ارسم|ارسمي|ولد|ولّد|انشئ|أنشئ|generate|create|draw|design|make)\s*.{0,35}(?:صورة|صور|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)|(?:صورة|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)\s*.{0,25}(?:بـ|بستايل|عن|لـ|of|for|with)/iu.test(prompt);
+  const text = prompt.trim();
+  if (!text) return false;
+  return /(?:اعمل|اعملي|صمم|صممي|ارسم|ارسمي|ولد|ولّد|انشئ|أنشئ|generate|create|draw|design|make)\\s*.{0,45}(?:صورة|صور|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)|(?:عايز|عاوز|عاوزه|محتاج|محتاجه|نفسي|ممكن)\\s*.{0,25}(?:صورة|صور|لوجو|شعار|بنر|بوستر|خلفية)|(?:صورة|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)\\s*.{0,25}(?:بـ|بستايل|عن|لـ|of|for|with)|(?:i want|can you make|please make|make me)\\s*.{0,30}(?:an? )?(?:image|picture|logo|banner|poster|wallpaper)/iu.test(text);
 }
 
 function editIntent(prompt: string): boolean {
