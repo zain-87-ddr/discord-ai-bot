@@ -2,7 +2,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ContainerBuilder,
   MessageFlags, PermissionFlagsBits, SeparatorBuilder, TextDisplayBuilder,
 } from "discord.js";
-import type { ButtonInteraction, NonThreadNonThreadGuildBasedChannel, Message, Role } from "discord.js";
+import type { ButtonInteraction, NonThreadGuildBasedChannel, Message, Role } from "discord.js";
 import { randomUUID } from "node:crypto";
 import type { TournamentStore } from "../storage/tournament-store.js";
 
