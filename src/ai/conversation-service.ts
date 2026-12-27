@@ -2,6 +2,7 @@ import type { ConversationRequest } from "../discord/message-intake.js";
 import { deliverConversationResponse } from "../discord/response-delivery.js";
 import type { AIProvider } from "./provider.js";
 import { ConversationContextStore } from "./conversation-context.js";
+import { buildDiscordContext } from "./discord-context.js";
 
 export type ConversationServiceDependencies = {
   provider: AIProvider;
@@ -37,6 +38,9 @@ export async function handleConversationRequest(
   const response = await dependencies.provider.generateReply({
     messages: [...previousMessages, currentUserMessage],
     language: detectLanguage(request.prompt),
+    ...(buildDiscordContext(request.sourceMessage)
+      ? { context: buildDiscordContext(request.sourceMessage) }
+      : {}),
   });
 
   const normalizedResponse = response.trim();
