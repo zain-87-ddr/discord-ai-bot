@@ -5,7 +5,7 @@ import {
 } from "discord.js";
 
 import { getGuildTextLanguage } from "./i18n/runtime.ts";
-import { getWelcomeChannelId } from "./settings/guild-settings.ts";
+import { getGuildSettings, getWelcomeChannelId } from "./settings/guild-settings.ts";
 import { applyEmbedStyle } from "./embeds/store.ts";
 
 async function createWelcomeEmbed(
@@ -96,6 +96,37 @@ export async function sendWelcomeMessage(
       console.error(
         `[Welcome] Configured channel ${channelId} is missing or cannot receive messages in ${guild.name}.`,
       );
+      return;
+    }
+
+    const settings = await getGuildSettings(guild.id);
+
+    if (settings.welcomeMessageTemplate) {
+      const rulesMention = settings.welcomeRulesChannelId
+        ? `<#${settings.welcomeRulesChannelId}>`
+        : "";
+      const heartEmoji = guild.emojis.cache.find(
+        (emoji) => emoji.name === "pink_heart~1" ||
+          emoji.name === "pink_heart_1" ||
+          emoji.name === "pink_heart",
+      )?.toString() ?? ":pink_heart~1:";
+      const content = settings.welcomeMessageTemplate
+        .replaceAll("{user}", member.toString())
+        .replaceAll("{username}", member.user.username)
+        .replaceAll("{server}", guild.name)
+        .replaceAll("{rules}", rulesMention)
+        .replaceAll("{member_count}", String(guild.memberCount))
+        .replaceAll(":pink_heart~1:", heartEmoji);
+
+      if (content.length > 2000) {
+        console.error("[Welcome] Custom welcome message exceeds Discord's 2000 character limit in " + guild.name + ".");
+        return;
+      }
+
+      await channel.send({
+        content,
+        allowedMentions: { users: [member.id], parse: [] },
+      });
       return;
     }
 
