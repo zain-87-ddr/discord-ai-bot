@@ -9,30 +9,18 @@ export type ConversationServiceDependencies = {
 };
 
 function detectLanguage(prompt: string): "ar" | "en" | "auto" {
-  if (/[\u0600-\u06FF]/u.test(prompt)) {
-    return "ar";
-  }
-
-  if (/[A-Za-z]/u.test(prompt)) {
-    return "en";
-  }
-
+  if (/[\u0600-\u06FF]/u.test(prompt)) return "ar";
+  if (/[A-Za-z]/u.test(prompt)) return "en";
   return "auto";
 }
 
-/**
- * Runs one complete conversation turn using an injected AI provider.
- * No provider is selected or configured by this module.
- */
+/** Runs one complete conversation turn with isolated, persistent history. */
 export async function handleConversationRequest(
   request: ConversationRequest,
   dependencies: ConversationServiceDependencies,
 ): Promise<void> {
   const guildId = request.sourceMessage.guildId;
-
-  if (!guildId) {
-    throw new Error("Conversation requests must originate in a server.");
-  }
+  if (!guildId) throw new Error("Conversation requests must originate in a server.");
 
   const scope = {
     guildId,
@@ -41,27 +29,23 @@ export async function handleConversationRequest(
   };
 
   const previousMessages = dependencies.contextStore.getMessages(scope);
-  const currentUserMessage = {
-    role: "user" as const,
-    content: request.prompt,
-  };
+  const referencedBotText = request.repliedToBotMessage?.content?.trim();
+  if (referencedBotText &&
+      previousMessages.at(-1)?.role !== "assistant" &&
+      !previousMessages.some((message) => message.role === "assistant" && message.content === referencedBotText)) {
+    previousMessages.push({ role: "assistant", content: referencedBotText });
+  }
 
+  const currentUserMessage = { role: "user" as const, content: request.prompt };
   const response = await dependencies.provider.generateReply({
     messages: [...previousMessages, currentUserMessage],
     language: detectLanguage(request.prompt),
   });
 
   const normalizedResponse = response.trim();
-
-  if (!normalizedResponse) {
-    throw new Error("The AI provider returned an empty response.");
-  }
+  if (!normalizedResponse) throw new Error("The AI provider returned an empty response.");
 
   dependencies.contextStore.addMessage(scope, currentUserMessage);
-  dependencies.contextStore.addMessage(scope, {
-    role: "assistant",
-    content: normalizedResponse,
-  });
-
+  dependencies.contextStore.addMessage(scope, { role: "assistant", content: normalizedResponse });
   await deliverConversationResponse(request, normalizedResponse);
 }
