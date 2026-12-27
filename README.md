@@ -5,7 +5,7 @@ A multi-server Discord bot combining conversational AI, tournament registration,
 ## Included systems
 
 ### AI and tournament workflows
-- Mention/reply-based Arabic and English AI conversations; add `dm` at the end for a private response.
+- Arabic and English AI conversations by mentioning/replying to the bot in servers, or messaging the bot directly in DMs; add `dm` at the end of a server message for a private response.\n- Persistent per-user conversation history in SQLite (last 20 messages per channel, 30-day retention).\n- Code-focused responses: fenced code blocks are also delivered as downloadable source files; multi-file answers should use headers such as `\\`\\`\\`ts path=src/example.ts`.\n- AI action planning is only invoked for likely management requests, avoiding an unnecessary second model call for normal questions and programming chats.
 - Per-member, per-server, per-channel conversation context and request cooldowns.
 - Cloudflare Workers AI provider integration.
 - Tournament setup, open/close controls, registration buttons, DM applications, staff review, participant roles, archive previews, and safe channel/role deletion previews.
