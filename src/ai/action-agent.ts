@@ -163,6 +163,7 @@ async function executeAIActionPlan(message, plan, roleConfigStore: RoleConfigSto
       }
       case "warn":
       case "unwarn":
+      case "clear_warnings":
       case "timeout":
       case "untimeout":
       case "ban": {
@@ -198,7 +199,18 @@ async function executeAIActionPlan(message, plan, roleConfigStore: RoleConfigSto
         if (plan.action === "unwarn") {
           requirePermission(message, PermissionFlagsBits.ModerateMembers);
           const count = await removeWarning(message.guild.id, target.id);
-          await message.reply({ content: count ? `تم إزالة تحذير من ${target}. المتبقي: ${count}/3.` : `مفيش تحذيرات نشطة لـ ${target}.`, allowedMentions: { repliedUser: false } });
+          await message.reply({ content: count ? `تم إزالة تحذير من ${target}. المتبقي: ${count}/9.` : `مفيش تحذيرات نشطة لـ ${target}.`, allowedMentions: { repliedUser: false } });
+          return true;
+        }
+        if (plan.action === "clear_warnings") {
+          requirePermission(message, PermissionFlagsBits.ModerateMembers);
+          const count = await getWarningCount(message.guild.id, target.id);
+          if (count === 0) {
+            await message.reply({ content: `مفيش تحذيرات نشطة لـ ${target}.`, allowedMentions: { repliedUser: false } });
+            return true;
+          }
+          await resetWarnings(message.guild.id, target.id);
+          await message.reply({ content: `تم مسح كل التحذيرات النشطة من ${target}. السجل التاريخي محفوظ، ولم يتم حذف أي بيانات تخص أعضاء آخرين.`, allowedMentions: { repliedUser: false } });
           return true;
         }
         if (plan.action === "timeout") {
