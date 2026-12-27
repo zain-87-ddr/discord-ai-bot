@@ -10,6 +10,10 @@ test("recognizes natural-language moderation and channel-management requests", (
     "timeout @user 10 minutes",
     "ban this member",
     "create a channel named support",
+    "اعمل تصنيف اسمه الادارة",
+    "ظبط الاوتو رول على Member",
+    "set the auto role to Member",
+    "اكتب وصف لقناة القوانين",
   ]) {
     assert.equal(isPotentialAIActionRequest(prompt), true, prompt);
   }
