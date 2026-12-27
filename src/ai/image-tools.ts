@@ -90,8 +90,11 @@ async function cloudflareJson(
 
 async function downloadGeneratedImage(url: string): Promise<ImagePayload> {
   const parsed = new URL(url);
-  if (parsed.protocol !== "https:") throw new Error("نموذج الصور رجّع رابطًا غير آمن.");
-  const response = await fetch(url, { signal: AbortSignal.timeout(45_000) });
+  if (parsed.protocol !== "https:" || !(parsed.hostname === "aig.cloudflare.com" || parsed.hostname.endsWith(".aig.cloudflare.com"))) {
+    throw new Error("نموذج الصور رجّع رابطًا خارج نطاق Cloudflare الموثوق.");
+  }
+  const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(45_000) });
+  if (response.status >= 300 && response.status < 400) throw new Error("رابط الصورة الناتجة أعاد تحويلًا غير متوقع.");
   if (!response.ok) throw new Error("تم إنشاء الصورة لكن فشل تنزيل النتيجة.");
   const contentType = (response.headers.get("content-type") ?? "image/jpeg").split(";")[0].toLowerCase();
   if (!["image/png", "image/jpeg", "image/webp"].includes(contentType)) throw new Error("نموذج الصور رجّع صيغة غير مدعومة.");
