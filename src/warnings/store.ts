@@ -131,6 +131,7 @@ export function addWarning(guildId: string, memberId: string, moderatorId = "unk
   return updateStore((store, now) => {
     removeExpiredWarnings(store, now);
     const warnings = (store[guildId] ??= {})[memberId] ??= [];
+    if (warnings.length >= 9) return { result: 9, changed: false };
     warnings.push({ issuedAt: now, moderatorId, reason: reason.slice(0, 1000) });
     return { result: warnings.length, changed: true };
   });
