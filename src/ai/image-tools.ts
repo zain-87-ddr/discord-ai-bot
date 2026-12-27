@@ -1,0 +1,212 @@
+import { AttachmentBuilder, type Message } from "discord.js";
+import type { ConversationRequest } from "../discord/message-intake.js";
+
+const API_BASE = "https://api.cloudflare.com/client/v4";
+const MAX_INPUT_BYTES = 8 * 1024 * 1024;
+const MAX_OUTPUT_BYTES = 7 * 1024 * 1024;
+const IMAGE_TIMEOUT_MS = 90_000;
+const GENERATION_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+const VISION_MODEL = "@cf/moondream/moondream3.1-9B-A2B";
+const EDIT_MODEL = "black-forest-labs/flux-3.1-image";
+
+type CloudflareEnvelope = {
+  success?: boolean;
+  errors?: Array<{ message?: string }>;
+  result?: {
+    image?: string;
+    answer?: string;
+    response?: string;
+    state?: string;
+  };
+};
+
+type ImagePayload = {
+  bytes: Buffer;
+  contentType: string;
+  extension: string;
+};
+
+function isImageAttachment(attachment: Message["attachments"] extends Map<string, infer A> ? A : never): boolean {
+  const type = attachment.contentType?.toLowerCase() ?? "";
+  const name = attachment.name?.toLowerCase() ?? "";
+  return type.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/u.test(name);
+}
+
+function generationIntent(prompt: string): boolean {
+  return /(?:اعمل|اعملي|صمم|صممي|ارسم|ارسمي|ولد|ولّد|انشئ|أنشئ|generate|create|draw|design|make)\s*.{0,35}(?:صورة|صور|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)|(?:صورة|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)\s*.{0,25}(?:بـ|بستايل|عن|لـ|of|for|with)/iu.test(prompt);
+}
+
+function editIntent(prompt: string): boolean {
+  return /(?:عدّل|عدل|تعديل|غيّر|غير|شيل|احذف|امسح|ضيف|أضف|حط|خلّي|خلي|بدّل|استبدل|قص|زوّد|حسّن|edit|change|remove|erase|add|replace|make it|turn it|retouch|enhance|recolor|crop|remove the background|change the background)/iu.test(prompt);
+}
+
+function extensionFor(contentType: string): string {
+  if (contentType.includes("png")) return "png";
+  if (contentType.includes("webp")) return "webp";
+  return "jpg";
+}
+
+async function readImageUrl(url: string, expectedType?: string | null): Promise<ImagePayload> {
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:" || !/(^|\.)discordapp\.com$|(^|\.)discordapp\.net$|(^|\.)discord\.com$/iu.test(parsed.hostname)) {
+    throw new Error("رابط الصورة غير موثوق أو غير مدعوم.");
+  }
+  const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
+  if (!response.ok) throw new Error("مش قادر أنزّل الصورة المرفقة من Discord.");
+  const contentType = (response.headers.get("content-type") ?? expectedType ?? "").split(";")[0].toLowerCase();
+  if (!["image/png", "image/jpeg", "image/webp"].includes(contentType)) {
+    throw new Error("الصيغ المدعومة حاليًا: PNG وJPG وWebP فقط.");
+  }
+  const declaredLength = Number(response.headers.get("content-length") ?? 0);
+  if (declaredLength > MAX_INPUT_BYTES) throw new Error("حجم الصورة أكبر من الحد المسموح (8MB).");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_INPUT_BYTES) throw new Error("حجم الصورة أكبر من الحد المسموح (8MB) أو الملف فارغ.");
+  return { bytes, contentType, extension: extensionFor(contentType) };
+}
+
+function cloudflareUrl(accountId: string, model: string): string {
+  return `${API_BASE}/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`;
+}
+
+async function cloudflareJson(
+  accountId: string,
+  apiToken: string,
+  model: string,
+  body: Record<string, unknown>,
+): Promise<CloudflareEnvelope> {
+  const response = await fetch(cloudflareUrl(accountId, model), {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+  });
+  const payload = await response.json().catch(() => ({})) as CloudflareEnvelope;
+  if (!response.ok || payload.success === false) {
+    const detail = payload.errors?.map((item) => item.message).filter(Boolean).join("; ");
+    throw new Error(`Cloudflare AI (${response.status}): ${detail || "فشل تنفيذ الطلب"}`);
+  }
+  return payload;
+}
+
+async function downloadGeneratedImage(url: string): Promise<ImagePayload> {
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:") throw new Error("نموذج الصور رجّع رابطًا غير آمن.");
+  const response = await fetch(url, { signal: AbortSignal.timeout(45_000) });
+  if (!response.ok) throw new Error("تم إنشاء الصورة لكن فشل تنزيل النتيجة.");
+  const contentType = (response.headers.get("content-type") ?? "image/jpeg").split(";")[0].toLowerCase();
+  if (!["image/png", "image/jpeg", "image/webp"].includes(contentType)) throw new Error("نموذج الصور رجّع صيغة غير مدعومة.");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_OUTPUT_BYTES) throw new Error("الصورة الناتجة أكبر من حد رفع Discord.");
+  return { bytes, contentType, extension: extensionFor(contentType) };
+}
+
+function imageAttachment(payload: ImagePayload, filename: string): AttachmentBuilder {
+  return new AttachmentBuilder(payload.bytes, { name: filename });
+}
+
+async function generateImage(accountId: string, apiToken: string, prompt: string): Promise<ImagePayload> {
+  const result = await cloudflareJson(accountId, apiToken, GENERATION_MODEL, {
+    prompt: prompt.slice(0, 1800),
+    steps: 4,
+  });
+  const encoded = result.result?.image;
+  if (!encoded || typeof encoded !== "string") throw new Error("نموذج توليد الصور لم يرجع ملف صورة.");
+  const base64 = encoded.replace(/^data:image\/[a-z0-9.+-]+;base64,/iu, "");
+  const bytes = Buffer.from(base64, "base64");
+  if (!bytes.length || bytes.length > MAX_OUTPUT_BYTES) throw new Error("الصورة الناتجة أكبر من حد رفع Discord أو غير صالحة.");
+  return { bytes, contentType: "image/jpeg", extension: "jpg" };
+}
+
+async function understandImage(accountId: string, apiToken: string, image: ImagePayload, question: string): Promise<string> {
+  const dataUri = `data:${image.contentType};base64,${image.bytes.toString("base64")}`;
+  const result = await cloudflareJson(accountId, apiToken, VISION_MODEL, {
+    task: "query",
+    image: dataUri,
+    question: question.slice(0, 1800) || "Describe this image clearly.",
+    reasoning: false,
+    max_tokens: 900,
+    temperature: 0.2,
+  });
+  const answer = result.result?.answer?.trim();
+  if (!answer) throw new Error("نموذج فهم الصور لم يرجع إجابة.");
+  return answer;
+}
+
+async function editImage(
+  accountId: string,
+  apiToken: string,
+  attachmentUrl: string,
+  prompt: string,
+): Promise<ImagePayload> {
+  const result = await cloudflareJson(accountId, apiToken, EDIT_MODEL, {
+    prompt: prompt.slice(0, 1800),
+    images: [attachmentUrl],
+    aspect_ratio: "match_first_image",
+    resolution: "match_first_image",
+    mode: "fast",
+    output_format: "jpeg",
+  });
+  const imageUrl = result.result?.image;
+  if (!imageUrl) throw new Error("نموذج تعديل الصور لم يرجع رابط النتيجة.");
+  return downloadGeneratedImage(imageUrl);
+}
+
+export async function handleImageRequest(
+  request: ConversationRequest,
+  config: { accountId: string; apiToken: string; editingEnabled: boolean },
+): Promise<boolean> {
+  const message = request.sourceMessage;
+  const attachment = [...message.attachments.values()].find(isImageAttachment);
+  const prompt = request.prompt.trim();
+  const shouldGenerate = !attachment && generationIntent(prompt);
+  if (!attachment && !shouldGenerate) return false;
+
+  const status = await message.reply({
+    content: attachment
+      ? (editIntent(prompt) ? "جاري تعديل الصورة..." : "جاري فحص الصورة والإجابة على سؤالك...")
+      : "جاري إنشاء الصورة...",
+    allowedMentions: { repliedUser: false },
+  });
+
+  try {
+    if (shouldGenerate) {
+      const image = await generateImage(config.accountId, config.apiToken, prompt);
+      await status.edit({
+        content: "تم إنشاء الصورة.",
+        files: [imageAttachment(image, `generated-${Date.now()}.${image.extension}`)],
+        allowedMentions: { parse: [] },
+      });
+      return true;
+    }
+
+    const image = await readImageUrl(attachment.url, attachment.contentType);
+    if (editIntent(prompt)) {
+      if (!config.editingEnabled) {
+        await status.edit({
+          content: "ميزة تعديل الصور متوقفة حاليًا لتجنب أي تكلفة غير متوقعة. لازم صاحب حساب Cloudflare يراجع تسعير نموذج التعديل ويفعّل CLOUDFLARE_IMAGE_EDITING_ENABLED=true بنفسه.",
+          allowedMentions: { parse: [] },
+        });
+        return true;
+      }
+      const edited = await editImage(config.accountId, config.apiToken, attachment.url, prompt);
+      await status.edit({
+        content: "تم تعديل الصورة.",
+        files: [imageAttachment(edited, `edited-${Date.now()}.${edited.extension}`)],
+        allowedMentions: { parse: [] },
+      });
+      return true;
+    }
+
+    const answer = await understandImage(config.accountId, config.apiToken, image, prompt);
+    await status.edit({ content: answer.slice(0, 1900), allowedMentions: { parse: [] } });
+    return true;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "خطأ غير معروف";
+    console.error("Image request failed:", error);
+    await status.edit({
+      content: `معرفتش أنفّذ طلب الصورة: ${detail.slice(0, 700)}`,
+      allowedMentions: { parse: [] },
+    }).catch(() => undefined);
+    return true;
+  }
+}
