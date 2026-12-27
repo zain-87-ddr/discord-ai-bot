@@ -1,3 +1,4 @@
+import { v2Components } from "./ui.js";
 import type { ConversationRequest } from "./message-intake.js";
 
 const DISCORD_MESSAGE_LIMIT = 1_900;
@@ -41,13 +42,12 @@ export async function deliverConversationResponse(
   if (request.destination === "dm") {
     try {
       for (const chunk of chunks) {
-        await request.sourceMessage.author.send(chunk);
+        await request.sourceMessage.author.send({ ...v2Components(chunk), allowedMentions: { parse: [] } });
       }
       return;
     } catch {
       await request.sourceMessage.reply({
-        content:
-          "مش قادر أبعتلك رسالة خاصة. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وجرب تاني.",
+        ...v2Components("مش قادر أبعتلك رسالة خاصة. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وجرب تاني."),
         allowedMentions: { repliedUser: false },
       });
       return;
@@ -56,7 +56,7 @@ export async function deliverConversationResponse(
 
   for (const chunk of chunks) {
     await request.sourceMessage.reply({
-      content: chunk,
+      ...v2Components(chunk),
       allowedMentions: { repliedUser: false },
     });
   }
