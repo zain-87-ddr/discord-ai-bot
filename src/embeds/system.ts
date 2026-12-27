@@ -2,6 +2,7 @@
 
 import {
   BaseGuildTextChannel,
+  DMChannel,
   EmbedBuilder,
   Events,
   Message,
@@ -305,6 +306,7 @@ export function installEmbedPolicy(
   installChannelSendPolicy(
     BaseGuildTextChannel.prototype,
   );
+  installChannelSendPolicy(DMChannel.prototype);
 
   /*
    * الـThreads لها prototype مستقل.
@@ -350,10 +352,6 @@ export function installEmbedPolicy(
   client.on(
     Events.MessageCreate,
     (message) => {
-      if (!message.guild) {
-        return;
-      }
-
       const originalReply =
         message.reply.bind(message);
 
