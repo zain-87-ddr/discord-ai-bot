@@ -1,4 +1,4 @@
-import { AttachmentBuilder, type Message } from "discord.js";
+import { AttachmentBuilder, type Attachment, type Message } from "discord.js";
 import type { ConversationRequest } from "../discord/message-intake.js";
 
 const API_BASE = "https://api.cloudflare.com/client/v4";
@@ -26,7 +26,7 @@ type ImagePayload = {
   extension: string;
 };
 
-function isImageAttachment(attachment: Message["attachments"] extends Map<string, infer A> ? A : never): boolean {
+function isImageAttachment(attachment: Attachment): boolean {
   const type = attachment.contentType?.toLowerCase() ?? "";
   const name = attachment.name?.toLowerCase() ?? "";
   return type.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/u.test(name);
@@ -138,14 +138,27 @@ async function editImage(
   attachmentUrl: string,
   prompt: string,
 ): Promise<ImagePayload> {
-  const result = await cloudflareJson(accountId, apiToken, EDIT_MODEL, {
-    prompt: prompt.slice(0, 1800),
-    images: [attachmentUrl],
-    aspect_ratio: "match_first_image",
-    resolution: "match_first_image",
-    mode: "fast",
-    output_format: "jpeg",
+  const response = await fetch(`${API_BASE}/accounts/${encodeURIComponent(accountId)}/ai/run`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: EDIT_MODEL,
+      input: {
+        prompt: prompt.slice(0, 1800),
+        images: [attachmentUrl],
+        aspect_ratio: "match_first_image",
+        resolution: "match_first_image",
+        mode: "fast",
+        output_format: "jpeg",
+      },
+    }),
+    signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
   });
+  const result = await response.json().catch(() => ({})) as CloudflareEnvelope;
+  if (!response.ok || result.success === false) {
+    const detail = result.errors?.map((item) => item.message).filter(Boolean).join("; ");
+    throw new Error(`Cloudflare image edit (${response.status}): ${detail || "فشل تنفيذ طلب التعديل"}`);
+  }
   const imageUrl = result.result?.image;
   if (!imageUrl) throw new Error("نموذج تعديل الصور لم يرجع رابط النتيجة.");
   return downloadGeneratedImage(imageUrl);
