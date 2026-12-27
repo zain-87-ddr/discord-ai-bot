@@ -94,7 +94,30 @@ function requirePermission(message, discordPermission) {
 
 export async function handleAIActionRequest(message, provider, prompt, roleConfigStore: RoleConfigStore): Promise<boolean> {
   if (!message.guild || !message.member || !provider?.generateActionPlan) return false;
-  const plan = await provider.generateActionPlan(prompt, contextFor(message));
+  let plan;
+  try {
+    plan = await provider.generateActionPlan(prompt, contextFor(message));
+  } catch (error) {
+    console.error("AI action planning failed:", error);
+    await message.reply({
+      content: "مش قادر أحوّل طلبك لخطة تنفيذ واضحة دلوقتي. جرّب تصيغ المطلوب بشكل أبسط أو قسّمه لخطوات.",
+      allowedMentions: { repliedUser: false },
+    });
+    return true;
+  }
+  const steps = Array.isArray(plan?.steps) ? plan.steps : [plan];
+  if (steps.length > 5) {
+    await message.reply({ content: "الطلب كبير جدًا للتنفيذ مرة واحدة. قسّمه إلى 5 خطوات أو أقل.", allowedMentions: { repliedUser: false } });
+    return true;
+  }
+  for (const step of steps) {
+    const handled = await executeAIActionPlan(message, step, roleConfigStore);
+    if (!handled) return true;
+  }
+  return true;
+}
+
+async function executeAIActionPlan(message, plan, roleConfigStore: RoleConfigStore): Promise<boolean> {
   if (!plan || plan.action === "none") {
     if (plan?.reply) await message.reply({ content: plan.reply, allowedMentions: { repliedUser: false } });
     return Boolean(plan?.reply);
@@ -293,7 +316,7 @@ export async function handleAIActionRequest(message, provider, prompt, roleConfi
         return false;
     }
   } catch (error) {
-    await message.reply({ content: error instanceof Error ? error.message : "فشل تنفيذ الطلب.", allowedMentions: { repliedUser: false } });
-    return true;
+    await message.reply({ content: error instanceof Error ? error.message : "فشل تنفيذ الطلب. تم إيقاف باقي الخطوات.", allowedMentions: { repliedUser: false } });
+    return false;
   }
 }
