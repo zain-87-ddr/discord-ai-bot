@@ -302,6 +302,19 @@ export function removeWarning(
   });
 }
 
+export async function getWarningCount(
+  guildId: string,
+  memberId: string,
+): Promise<number> {
+  return updateStore((store, now) => {
+    const changed = removeExpiredWarnings(store, now);
+    return {
+      result: store[guildId]?.[memberId]?.length ?? 0,
+      changed,
+    };
+  });
+}
+
 export function resetWarnings(
   guildId: string,
   memberId: string,
