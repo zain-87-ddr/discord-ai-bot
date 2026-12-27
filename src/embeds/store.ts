@@ -91,6 +91,14 @@ export type EmbedVariables = Record<
   string | number | null | undefined
 >;
 
+export type PublishedEmbedReference = {
+  guildId: string;
+  channelId: string;
+  messageId: string;
+  template: EmbedTemplate;
+  style: EmbedStyle;
+};
+
 type GuildStyles = Partial<Record<EmbedTemplate, EmbedStyle>>;
 type Store = Record<string, GuildStyles>;
 
@@ -441,5 +449,46 @@ export function applyEmbedStyle(
     }
   ).__gambliasSeparators = style.separators;
 
+  const embedData = embed.toJSON();
+  const snapshot: EmbedStyle = {
+    ...(embedData.title ? { title: embedData.title } : {}),
+    ...(embedData.description ? { description: embedData.description } : {}),
+    ...(embedData.author ? { author: { name: embedData.author.name, ...(embedData.author.url ? { url: embedData.author.url } : {}), ...(embedData.author.icon_url ? { iconURL: embedData.author.icon_url } : {}) } } : {}),
+    ...(embedData.footer ? { footer: { text: embedData.footer.text, ...(embedData.footer.icon_url ? { iconURL: embedData.footer.icon_url } : {}) } } : {}),
+    ...(embedData.image?.url ? { image: embedData.image.url } : {}),
+    ...(embedData.thumbnail?.url ? { thumbnail: embedData.thumbnail.url } : {}),
+    ...(typeof embedData.color === "number" ? { color: embedData.color } : {}),
+    ...(embedData.fields ? { fields: embedData.fields.map((field) => ({ name: field.name, value: field.value, inline: Boolean(field.inline) })) } : {}),
+    ...(embedData.timestamp ? { timestamp: true } : {}),
+    ...(style?.separators ? { separators: [...style.separators] } : {}),
+  };
+  const metadata = embed as import("discord.js").EmbedBuilder & { __gambliasTemplate?: EmbedTemplate; __gambliasSnapshot?: EmbedStyle };
+  metadata.__gambliasTemplate = template;
+  metadata.__gambliasSnapshot = snapshot;
+
   return embed;
+}
+
+const PUBLISHED_FILE_PATH = resolve(process.cwd(), "data", "embed-published.json");
+
+function readPublishedStore(): Record<string, PublishedEmbedReference> {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(PUBLISHED_FILE_PATH, "utf8"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as Record<string, PublishedEmbedReference>
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getPublishedEmbed(messageId: string): PublishedEmbedReference | undefined {
+  return readPublishedStore()[messageId];
+}
+
+export function savePublishedEmbed(reference: PublishedEmbedReference): void {
+  const store = readPublishedStore();
+  store[reference.messageId] = structuredClone(reference);
+  mkdirSync(dirname(PUBLISHED_FILE_PATH), { recursive: true });
+  writeFileSync(PUBLISHED_FILE_PATH, JSON.stringify(store, null, 2), "utf8");
 }
