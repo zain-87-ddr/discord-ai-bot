@@ -7,8 +7,10 @@ export type DashboardSession = {
   expiresAt: number;
 };
 
-const COOKIE_NAME = "discord_dashboard_session";
-const STATE_COOKIE = "discord_oauth_state";
+export const SESSION_COOKIE = "discord_dashboard_session";
+export const STATE_COOKIE = "discord_oauth_state";
+export const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" as const };
+
 const secret = () => {
   const value = process.env.DASHBOARD_SESSION_SECRET;
   if (!value || value.length < 32) throw new Error("DASHBOARD_SESSION_SECRET must be set to a random value of at least 32 characters.");
@@ -37,28 +39,21 @@ export function decryptSession(value: string): DashboardSession | null {
 
 export async function getDashboardSession(): Promise<DashboardSession | null> {
   const jar = await cookies();
-  const value = jar.get(COOKIE_NAME)?.value;
+  const value = jar.get(SESSION_COOKIE)?.value;
   return value ? decryptSession(value) : null;
 }
 
 export async function saveDashboardSession(session: DashboardSession) {
   const jar = await cookies();
-  jar.set(COOKIE_NAME, encryptSession(session), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000)) });
+  jar.set(SESSION_COOKIE, encryptSession(session), { ...COOKIE_OPTIONS, maxAge: Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000)) });
 }
 
 export async function clearDashboardSession() {
   const jar = await cookies();
-  jar.set(COOKIE_NAME, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
+  jar.set(SESSION_COOKIE, "", { ...COOKIE_OPTIONS, maxAge: 0 });
 }
 
-export async function saveOAuthState(state: string) {
+export async function readOAuthState(): Promise<string | undefined> {
   const jar = await cookies();
-  jar.set(STATE_COOKIE, state, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 600 });
-}
-
-export async function consumeOAuthState(state: string): Promise<boolean> {
-  const jar = await cookies();
-  const saved = jar.get(STATE_COOKIE)?.value;
-  jar.set(STATE_COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
-  return Boolean(saved && state && saved.length === state.length && Buffer.from(saved).equals(Buffer.from(state)));
+  return jar.get(STATE_COOKIE)?.value;
 }
