@@ -44,6 +44,11 @@ Build an AI-focused Discord bot that serves regular members and provides separat
 ## Architecture direction
 Separate the Discord interface, role-based authorization, AI conversation/research, image generation, action planning and approval, execution adapters, and persistence. Keep the existing server-management bot as a separate system; integration with it should only be added after its supported interface is known.
 
+## Current implementation decisions
+- Server role configuration uses SQLite through Node.js 26's built-in `node:sqlite` module; no third-party database service or API key is required.
+- The SQLite file must live on persistent storage in the hosting environment. The default path is `./data/bot.sqlite` and can be changed with `DATABASE_PATH`.
+- Conversation history currently remains in process memory. Persistent conversation storage is intentionally deferred until retention and privacy rules are defined.
+
 ## Decisions still to confirm
 - Final bot name.
 - Exact capabilities available to members, junior staff, and senior staff.
