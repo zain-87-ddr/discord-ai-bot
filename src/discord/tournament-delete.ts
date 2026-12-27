@@ -2,7 +2,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ContainerBuilder,
   MessageFlags, PermissionFlagsBits, SeparatorBuilder, TextDisplayBuilder,
 } from "discord.js";
-import type { ButtonInteraction, GuildBasedChannel, Message } from "discord.js";
+import type { ButtonInteraction, GuildBasedChannel, Message, Role } from "discord.js";
 import { randomUUID } from "node:crypto";
 import type { TournamentStore } from "../storage/tournament-store.js";
 
@@ -60,7 +60,7 @@ export async function createTournamentDeletePreview(message: Message, store: Tou
   const protectedRoles = new Set([config?.participantRoleId].filter((v): v is string => Boolean(v)));
   const [channelCollection, roleCollection] = await Promise.all([guild.channels.fetch(), guild.roles.fetch()]);
   const channels = [...channelCollection.values()].filter((channel): channel is GuildBasedChannel => Boolean(channel));
-  const roles = [...roleCollection.values()].filter(Boolean);
+  const roles = [...roleCollection.values()].filter((role): role is Role => Boolean(role));
   const categories = channels.filter((channel) => channel.type === ChannelType.GuildCategory);
   const candidateChannels = channels.filter((channel) => {
     if (!isDeletableChannel(channel) || protectedChannels.has(channel.id)) return false;
