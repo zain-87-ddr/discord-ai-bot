@@ -1,6 +1,6 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder,
-  MessageFlags, ModalBuilder, PermissionFlagsBits, SlashCommandBuilder,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, ContainerBuilder, EmbedBuilder,
+  MessageFlags, ModalBuilder, PermissionFlagsBits, SeparatorBuilder, SlashCommandBuilder, TextDisplayBuilder,
   TextInputBuilder, TextInputStyle,
 } from "discord.js";
 import type { ButtonInteraction, ChatInputCommandInteraction, Client, Interaction, Message, ModalSubmitInteraction, TextChannel } from "discord.js";
@@ -44,20 +44,29 @@ function applicationModal(guildId: string): ModalBuilder {
   return modal;
 }
 
-function registrationMessage(config: TournamentConfig, stats: {pending:number;accepted:number;rejected:number}): {embeds: EmbedBuilder[]; components: ActionRowBuilder<ButtonBuilder>[]} {
-  const embed = new EmbedBuilder()
-    .setTitle(`🏆 ${config.title}`)
-    .setDescription(config.description)
-    .addFields(
-      { name: "Registration", value: "Open", inline: true },
-      { name: "Applications", value: String(stats.pending + stats.accepted), inline: true },
-      { name: "How to apply", value: "Press **Apply now** below, or send **تقديم** / **apply** to the bot in DM." },
+function registrationMessage(config: TournamentConfig, stats: {pending:number;accepted:number;rejected:number}): {components: ContainerBuilder[]; flags: MessageFlags} {
+  const container = new ContainerBuilder()
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`# 🏆 ${config.title}\n${config.description}`)
     )
-    .setFooter({ text: "Applications are reviewed by tournament staff." });
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId(`tourney:apply:${config.guildId}`).setLabel("Apply now").setStyle(ButtonStyle.Success),
-  );
-  return { embeds: [embed], components: [row] };
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        `**حالة التسجيل:** ${config.status === "open" ? "مفتوح" : "مغلق"}\n**الطلبات:** ${stats.pending + stats.accepted}\n\nاضغط على زر **قدّم الآن** لملء استمارة البطولة، أو ابعت للبوت في الخاص: \`تقديم\`.`
+      )
+    )
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`tourney:apply:${config.guildId}`)
+          .setLabel("قدّم الآن")
+          .setEmoji("📝")
+          .setStyle(ButtonStyle.Success)
+          .setDisabled(config.status !== "open"),
+      ),
+    );
+  return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
 async function publishRegistration(channel: TextChannel, config: TournamentConfig, store: TournamentStore): Promise<void> {
@@ -229,6 +238,39 @@ export async function handleTournamentInteraction(interaction: Interaction, stor
     await handleModal(interaction, store, client); return true;
   }
   return false;
+}
+
+export async function handleTournamentTextRequest(message: Message, store: TournamentStore, client: Client): Promise<boolean> {
+  if (!message.guild || message.author.bot) return false;
+  const text = message.content.trim().toLowerCase();
+  const asksForRegistrationPost =
+    /(?:اعمل|اعملّي|انشئ|أنشئ|جهز|جهّز|انشر|اعرض|حط|ابعت|create|make|post|publish)\\s*(?:لي\\s*)?(?:رسالة|مسج|ماسيج|message|بوست|منشور)?\\s*(?:تقديم|التقديم|تسجيل|التسجيل|application|registration)\\s*(?:ل|بتاع|الخاصة)?\\s*(?:البطولة|بطولة)?/.test(text) ||
+    /(?:رسالة|مسج|ماسيج|message)\\s*(?:تقديم|تسجيل)\\s*(?:بطولة|البطولة)/.test(text);
+  if (!asksForRegistrationPost) return false;
+  if (!message.member?.permissions.has(PermissionFlagsBits.Administrator)) {
+    await message.reply({ content: "نشر رسالة تقديم البطولة متاح لمديري السيرفر فقط.", allowedMentions: { repliedUser: false } });
+    return true;
+  }
+  const config = store.getConfig(message.guild.id);
+  if (!config) {
+    await message.reply({ content: "مفيش بطولة متسجلة للسيرفر. جهّزها أولًا باستخدام /tournament_setup.", allowedMentions: { repliedUser: false } });
+    return true;
+  }
+  const mentionedChannel = message.mentions.channels.first();
+  const channelId = mentionedChannel?.id ?? config.registrationChannelId;
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (!channel || channel.type !== ChannelType.GuildText || channel.guildId !== message.guild.id) {
+    await message.reply({ content: "مش قادر أوصل لقناة التقديم المحفوظة. راجع إعدادات البطولة باستخدام /tournament_setup.", allowedMentions: { repliedUser: false } });
+    return true;
+  }
+  if (!channel.permissionsFor(client.user!)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) {
+    await message.reply({ content: "البوت محتاج View Channel وSend Messages في قناة التقديم.", allowedMentions: { repliedUser: false } });
+    return true;
+  }
+  const sent = registrationMessage(config, store.count(message.guild.id));
+  await channel.send({ ...sent, allowedMentions: { parse: [] } });
+  await message.reply({ content: `تم نشر رسالة تقديم **${config.title}** بتصميم Components V2 والزر شغال في <#${channel.id}>.`, allowedMentions: { repliedUser: false } });
+  return true;
 }
 
 export async function handleTournamentDMMessage(message: Message, store: TournamentStore): Promise<boolean> {
