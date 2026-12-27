@@ -192,6 +192,7 @@ export async function handleImageRequest(
       return true;
     }
 
+    if (!attachment) return false;
     const image = await readImageUrl(attachment.url, attachment.contentType);
     if (editIntent(prompt)) {
       if (!config.editingEnabled) {
