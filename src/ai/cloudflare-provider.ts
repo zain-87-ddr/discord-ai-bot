@@ -36,7 +36,7 @@ export class CloudflareAIProvider implements AIProvider {
     ].join(" ");
 
     const response = await fetch(
-      `${API_BASE}/accounts/${encodeURIComponent(this.config.accountId)}/ai/run/${encodeURIComponent(this.model)}`,
+      `${API_BASE}/accounts/${encodeURIComponent(this.config.accountId)}/ai/run/${this.model}`,
       {
         method: "POST",
         headers: {
