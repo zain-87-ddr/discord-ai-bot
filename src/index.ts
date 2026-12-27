@@ -74,6 +74,18 @@ client.on(Events.Error, (error) => {
   console.error("Discord client error:", error);
 });
 
+let isShuttingDown = false;
+const shutdown = (signal: string): void => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.info(`Received ${signal}; shutting down cleanly.`);
+  client.destroy();
+  roleConfigStore.close();
+};
+
+process.once("SIGINT", () => shutdown("SIGINT"));
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+
 try {
   await client.login(token);
 } catch (error) {
