@@ -11,11 +11,12 @@ export async function getConversationRequest(
   message: Message,
   botUserId: string,
 ): Promise<ConversationRequest | null> {
-  if (!message.guildId || message.author.bot) {
-    return null;
-  }
+  if (message.author.bot) return null;
 
-  const wasMentioned = message.mentions.users.has(botUserId);
+  const isDirectMessage = !message.guildId && message.channel.isDMBased();
+  if (!message.guildId && !isDirectMessage) return null;
+
+  const wasMentioned = isDirectMessage || message.mentions.users.has(botUserId);
   let repliedToBotMessage: Message | null = null;
 
   if (message.reference?.messageId) {
