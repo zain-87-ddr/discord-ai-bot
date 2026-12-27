@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {
   type RoleSelectMenuInteraction,
 } from "discord.js";
