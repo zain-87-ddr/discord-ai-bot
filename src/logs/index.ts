@@ -238,7 +238,7 @@ export async function sendWarnLog(
   }, [
     { name: LABELS.member, value: `${memberMention}\n${memberName}`, inline: true },
     { name: LABELS.moderator, value: moderatorMention, inline: true },
-    { name: LABELS.warnings, value: `${warningCount}/3`, inline: true },
+    { name: LABELS.warnings, value: `${warningCount}/9`, inline: true },
     { name: LABELS.id, value: `\`${memberId}\`` },
     { name: LABELS.reason, value: reason },
   ]);
@@ -259,7 +259,7 @@ export async function sendMaxWarningLog(
   }, [
     { name: LABELS.member, value: `${memberMention}\n${memberName}`, inline: true },
     { name: LABELS.moderator, value: moderatorMention, inline: true },
-    { name: LABELS.warnings, value: "3/3", inline: true },
+    { name: LABELS.warnings, value: "9/9", inline: true },
     { name: LABELS.id, value: `\`${memberId}\`` },
     {
       name: LABELS.action,
