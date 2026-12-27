@@ -7,7 +7,8 @@ import {
 import { v2Components } from "../discord/ui.js";
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
-import { addWarning, getWarningCount, removeWarning, resetWarnings } from "../warnings/store.ts";
+import { addWarning, getWarningCount, getWarningRecords, removeWarning, resetWarnings } from "../warnings/store.ts";
+import { sendWarnLog, sendMaxWarningLog } from "../logs/index.ts";
 
 type ModerationPermission =
   | "moderation.warn"
@@ -123,15 +124,25 @@ export async function handleModerationInteraction(i: ChatInputCommandInteraction
       const pair = await authorizeMember(i, "moderation.warn", PermissionFlagsBits.ModerateMembers);
       if (!pair) return true;
       const reason = i.options.getString("reason", true);
-      const count = await addWarning(i.guild.id, pair.target.id);
-      const autoTimeout = count >= 3;
-      if (autoTimeout) {
-        await pair.target.timeout(30 * 60 * 1000, "Reached three active warnings");
-        await resetWarnings(i.guild.id, pair.target.id);
+      const previousCount = await getWarningCount(i.guild.id, pair.target.id);
+      const nextCount = Math.min(9, previousCount + 1);
+      const botMember = await i.guild.members.fetchMe();
+      if (nextCount === 9 && !botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
+        await replyFailure(i, "البوت محتاج صلاحية Ban Members قبل تسجيل التحذير التاسع.", "The bot needs Ban Members before recording the ninth warning.");
+        return true;
       }
-      const text = autoTimeout
-        ? `## 🚨 ${t("تم تسجيل التحذير الثالث", "Third warning recorded")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("السبب", "Reason")}: ${reason}\n${t("تم تطبيق تايم أوت لمدة 30 دقيقة وتصفير عداد التحذيرات.", "A 30-minute timeout was applied and the warning count was reset.")}`
-        : `## ⚠️ ${t("تم تسجيل تحذير", "Warning recorded")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("السبب", "Reason")}: ${reason}\n${t("عدد التحذيرات", "Warnings")}: **${count}/3**`;
+      const count = await addWarning(i.guild.id, pair.target.id, pair.actor.id, reason);
+      let action = "";
+      if (count === 9) {
+        await pair.target.ban({ reason: "Reached nine cumulative warnings within the four-day warning window." });
+        action = t("تم حظر العضو تلقائيًا بعد 9 تحذيرات.", "Member automatically banned after 9 warnings.");
+        await sendMaxWarningLog(i.guild, pair.target.user.username, pair.target.toString(), pair.target.id, pair.actor.toString());
+      } else if (count === 3 || count === 6) {
+        await pair.target.timeout(30 * 60 * 1000, `Reached ${count} cumulative warnings`);
+        action = t("تم تطبيق تايم أوت لمدة 30 دقيقة. التحذيرات لم يتم تصفيرها.", "A 30-minute timeout was applied. Warnings were not reset.");
+      }
+      await sendWarnLog(i.guild, pair.target.user.username, pair.target.toString(), pair.target.id, pair.actor.toString(), reason, count);
+      const text = `## ⚠️ ${t("تم تسجيل تحذير", "Warning recorded")}\n${t("العضو", "Member")}: ${pair.target}\n${t("بواسطة", "Moderator")}: ${pair.actor}\n${t("السبب", "Reason")}: ${reason}\n${t("عدد التحذيرات", "Warnings")}: **${count}/9**${action ? `\n${t("الإجراء", "Action")}: ${action}` : ""}`;
       await i.reply(v2Components(text));
       return true;
     }
@@ -211,8 +222,11 @@ export async function handleModerationInteraction(i: ChatInputCommandInteraction
         return true;
       }
       const user = i.options.getUser("member", true);
-      const count = await getWarningCount(i.guild.id, user.id);
-      await i.reply(v2Components(`## 📋 ${t("سجل التحذيرات", "Warning record")}\n${t("العضو", "Member")}: <@${user.id}>\n${t("عدد التحذيرات", "Warnings")}: **${count}/3**`));
+      const records = await getWarningRecords(i.guild.id, user.id);
+      const details = records.slice().reverse().map((warning, index) =>
+        `**#${records.length - index}** • <t:${Math.floor(warning.issuedAt / 1000)}:F>\n${t("بواسطة", "By")}: ${warning.moderatorId === "legacy" ? "Legacy" : `<@${warning.moderatorId}>`}\n${t("السبب", "Reason")}: ${warning.reason || "—"}`
+      ).join("\n\n");
+      await i.reply(v2Components(`## 📋 ${t("سجل التحذيرات", "Warning record")}\n${t("العضو", "Member")}: <@${user.id}>\n${t("عدد التحذيرات", "Warnings")}: **${records.length}/9**\n\n${details || t("لا توجد تحذيرات نشطة.", "No active warnings.")}`));
       return true;
     }
 
