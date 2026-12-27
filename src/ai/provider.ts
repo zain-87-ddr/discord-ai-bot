@@ -19,7 +19,7 @@ export type ServerPlanCategory = { name: string; channels: ServerPlanChannel[] }
 export type ServerPlan = {
   summary: string;
   roles: ServerPlanRole[];
-  categories: ServerPlanCategory[];
+  categories: ServerPlanCategory[];\n  autoRole?: string;
 };
 
 export type AIActionPlan = {
