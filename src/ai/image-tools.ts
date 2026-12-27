@@ -32,14 +32,23 @@ function isImageAttachment(attachment: Attachment): boolean {
   return type.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/u.test(name);
 }
 
+function normalizeIntentText(value: string): string {
+  return value
+    .normalize("NFKC")
+    .replace(/[\u064B-\u065F\u0670\u0640]/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
 function generationIntent(prompt: string): boolean {
-  const text = prompt.trim();
+  const text = normalizeIntentText(prompt);
   if (!text) return false;
-  return /(?:اعمل|اعملي|صمم|صممي|ارسم|ارسمي|ولد|ولّد|انشئ|أنشئ|generate|create|draw|design|make)\s*.{0,45}(?:صورة|صور|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)|(?:عايز|عاوز|عاوزه|محتاج|محتاجه|نفسي|ممكن)\s*.{0,25}(?:صورة|صور|لوجو|شعار|بنر|بوستر|خلفية)|(?:صورة|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)\s*.{0,25}(?:بـ|بستايل|عن|لـ|of|for|with)|(?:i want|can you make|please make|make me)\s*.{0,30}(?:an? )?(?:image|picture|logo|banner|poster|wallpaper)/iu.test(text);
+  return /(?:اعمل|اعملي|صمم|صممي|ارسم|ارسمي|ولد|ولّد|انشئ|أنشئ|generate|create|draw|design|make)\s*.{0,60}(?:صورة|صور|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)|(?:عايز|عاوز|عاوزه|محتاج|محتاجه|نفسي|ممكن)\s*.{0,35}(?:صورة|صور|لوجو|شعار|بنر|بوستر|خلفية)|(?:صورة|لوجو|شعار|بنر|بوستر|خلفية|image|picture|logo|banner|poster|wallpaper)\s*.{0,35}(?:بـ|بستايل|عن|لـ|of|for|with)|(?:i want|can you make|please make|make me)\s*.{0,40}(?:an? )?(?:image|picture|logo|banner|poster|wallpaper)/iu.test(text);
 }
 
 function editIntent(prompt: string): boolean {
-  return /(?:عدّل|عدل|تعديل|غيّر|غير|شيل|احذف|امسح|ضيف|أضف|حط|خلّي|خلي|بدّل|استبدل|قص|زوّد|حسّن|edit|change|remove|erase|add|replace|make it|turn it|retouch|enhance|recolor|crop|remove the background|change the background)/iu.test(prompt);
+  const text = normalizeIntentText(prompt);
+  return /(?:عدل|تعديل|غير|شيل|احذف|امسح|ضيف|اضف|حط|خلي|بدل|استبدل|قص|زود|حسن|edit|change|remove|erase|add|replace|make it|turn it|retouch|enhance|recolor|crop|remove the background|change the background)/iu.test(text);
 }
 
 function extensionFor(contentType: string): string {
