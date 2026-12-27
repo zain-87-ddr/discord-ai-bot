@@ -97,6 +97,21 @@ function requirePermission(message, discordPermission) {
 
 export async function handleAIActionRequest(message, provider, prompt, roleConfigStore: RoleConfigStore): Promise<boolean> {
   if (!message.guild || !message.member || !provider?.generateActionPlan) return false;
+  const normalizedPrompt = normalize(prompt);
+  const clearAllWarnings = /(?:\b(?:remove|clear)\s+(?:all\s+)?warns?\b|\bremove\s+all\s+warnings\b|امسح\s+(?:كل\s+)?(?:ال)?(?:تحذيرات|ورنات)|شيل\s+(?:كل\s+)?(?:ال)?(?:تحذيرات|ورنات)|صفّر\s+(?:كل\s+)?(?:ال)?(?:تحذيرات|ورنات))/iu.test(normalizedPrompt);
+  if (clearAllWarnings) {
+    let target = message.mentions.members?.first() ?? null;
+    if (!target && message.reference?.messageId) {
+      const referenced = await message.fetchReference().catch(() => null);
+      if (referenced && !referenced.author.bot) target = await message.guild.members.fetch(referenced.author.id).catch(() => null);
+    }
+    if (!target) {
+      await message.reply({ content: "حدد العضو بمنشن أو اعمل Reply على رسالته، ثم اكتب remove warns أو امسح كل التحذيرات.", allowedMentions: { repliedUser: false } });
+      return true;
+    }
+    return executeAIActionPlan(message, { action: "clear_warnings", target: target.id }, roleConfigStore);
+  }
+
   let plan;
   try {
     plan = await provider.generateActionPlan(prompt, contextFor(message));
