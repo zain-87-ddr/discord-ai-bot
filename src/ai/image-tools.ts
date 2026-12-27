@@ -12,6 +12,19 @@ const EDIT_MODEL = "black-forest-labs/flux-3.1-image";
 type CloudflareEnvelope = {
   success?: boolean;
   errors?: Array<{ message?: string }>;
+  answer?: unknown;
+  caption?: unknown;
+  response?: unknown;
+  description?: unknown;
+  result?: {
+    image?: string;
+    answer?: unknown;
+    caption?: unknown;
+    response?: unknown;
+    description?: unknown;
+    state?: string;
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 };
 
