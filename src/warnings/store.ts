@@ -3,24 +3,17 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-type StoredWarning = {
+export type StoredWarning = {
   issuedAt: number;
+  moderatorId: string;
+  reason: string;
 };
 
 type WarningStore = Record<string, Record<string, StoredWarning[]>>;
+type StoreUpdate<T> = { result: T; changed: boolean };
 
-type StoreUpdate<T> = {
-  result: T;
-  changed: boolean;
-};
-
-export const WARNING_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
-
-const dataPath = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../data/warnings.json",
-);
-
+export const WARNING_DURATION_MS = 4 * 24 * 60 * 60 * 1000;
+const dataPath = join(dirname(fileURLToPath(import.meta.url)), "../../data/warnings.json");
 let storePromise: Promise<WarningStore> | undefined;
 let operationQueue = Promise.resolve();
 let storeNeedsPersistence = false;
@@ -32,71 +25,38 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 async function loadStore(): Promise<WarningStore> {
   try {
-    const content = await readFile(dataPath, "utf8");
-    const parsed: unknown = JSON.parse(content);
-
-    if (!isRecord(parsed)) {
-      throw new Error(`Warning store must contain a JSON object: ${dataPath}`);
-    }
-
-    const now = Date.now();
+    const parsed: unknown = JSON.parse(await readFile(dataPath, "utf8"));
+    if (!isRecord(parsed)) throw new Error(`Warning store must contain a JSON object: ${dataPath}`);
     const store: WarningStore = {};
-
-    for (const [guildId, rawGuildWarnings] of Object.entries(parsed)) {
-      if (!isRecord(rawGuildWarnings)) {
-        throw new Error(`Warning store contains an invalid guild entry: ${guildId}`);
-      }
-
-      const guildWarnings: Record<string, StoredWarning[]> = {};
-
-      for (const [memberId, rawWarnings] of Object.entries(rawGuildWarnings)) {
+    for (const [guildId, rawGuild] of Object.entries(parsed)) {
+      if (!isRecord(rawGuild)) throw new Error(`Invalid warning guild entry: ${guildId}`);
+      const guild: Record<string, StoredWarning[]> = {};
+      for (const [memberId, rawWarnings] of Object.entries(rawGuild)) {
         if (typeof rawWarnings === "number") {
-          if (!Number.isInteger(rawWarnings) || rawWarnings < 0) {
-            throw new Error(
-              `Warning store contains an invalid count for ${guildId}/${memberId}`,
-            );
-          }
-
-          guildWarnings[memberId] = Array.from(
-            { length: rawWarnings },
-            () => ({ issuedAt: now }),
-          );
-
+          if (!Number.isInteger(rawWarnings) || rawWarnings < 0) throw new Error(`Invalid warning count for ${guildId}/${memberId}`);
+          guild[memberId] = Array.from({ length: rawWarnings }, () => ({
+            issuedAt: Date.now(), moderatorId: "legacy", reason: "سجل قديم قبل تحديث نظام التحذيرات",
+          }));
           storeNeedsPersistence = true;
           continue;
         }
-
-        if (!Array.isArray(rawWarnings)) {
-          throw new Error(
-            `Warning store contains invalid warnings for ${guildId}/${memberId}`,
-          );
-        }
-
-        guildWarnings[memberId] = rawWarnings.map((rawWarning) => {
-          if (
-            !isRecord(rawWarning) ||
-            typeof rawWarning.issuedAt !== "number" ||
-            !Number.isFinite(rawWarning.issuedAt) ||
-            rawWarning.issuedAt < 0
-          ) {
-            throw new Error(
-              `Warning store contains an invalid warning for ${guildId}/${memberId}`,
-            );
+        if (!Array.isArray(rawWarnings)) throw new Error(`Invalid warnings for ${guildId}/${memberId}`);
+        guild[memberId] = rawWarnings.map((raw) => {
+          if (!isRecord(raw) || typeof raw.issuedAt !== "number" || !Number.isFinite(raw.issuedAt) || raw.issuedAt < 0) {
+            throw new Error(`Invalid warning record for ${guildId}/${memberId}`);
           }
-
-          return { issuedAt: rawWarning.issuedAt };
+          return {
+            issuedAt: raw.issuedAt,
+            moderatorId: typeof raw.moderatorId === "string" ? raw.moderatorId : "legacy",
+            reason: typeof raw.reason === "string" ? raw.reason : "سجل قديم قبل تحديث نظام التحذيرات",
+          };
         });
       }
-
-      store[guildId] = guildWarnings;
+      store[guildId] = guild;
     }
-
     return store;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return {};
-    }
-
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
     throw error;
   }
 }
@@ -106,256 +66,125 @@ async function getStore() {
   return storePromise;
 }
 
-function removeExpiredWarnings(
-  store: WarningStore,
-  now: number,
-) {
+// All warnings for a member expire together four days after their latest warning.
+function removeExpiredWarnings(store: WarningStore, now: number) {
   let changed = false;
-
-  for (const [guildId, guildWarnings] of Object.entries(store)) {
-    for (const [memberId, warnings] of Object.entries(guildWarnings)) {
-      const activeWarnings = warnings.filter(
-        (warning) =>
-          warning.issuedAt + WARNING_DURATION_MS > now,
-      );
-
-      if (activeWarnings.length === warnings.length) {
-        continue;
-      }
-
-      changed = true;
-
-      if (activeWarnings.length === 0) {
-        delete guildWarnings[memberId];
-      } else {
-        guildWarnings[memberId] = activeWarnings;
+  for (const [guildId, guild] of Object.entries(store)) {
+    for (const [memberId, warnings] of Object.entries(guild)) {
+      const latest = warnings.reduce((value, warning) => Math.max(value, warning.issuedAt), 0);
+      if (warnings.length && latest + WARNING_DURATION_MS <= now) {
+        delete guild[memberId];
+        changed = true;
       }
     }
-
-    if (Object.keys(guildWarnings).length === 0) {
-      delete store[guildId];
-    }
+    if (Object.keys(guild).length === 0) delete store[guildId];
   }
-
   return changed;
 }
 
 function scheduleNextExpiration(store: WarningStore) {
-  if (expirationTimer) {
-    clearTimeout(expirationTimer);
-    expirationTimer = undefined;
-  }
-
-  let nextExpiration = Number.POSITIVE_INFINITY;
-
-  for (const guildWarnings of Object.values(store)) {
-    for (const warnings of Object.values(guildWarnings)) {
-      for (const warning of warnings) {
-        nextExpiration = Math.min(
-          nextExpiration,
-          warning.issuedAt + WARNING_DURATION_MS,
-        );
-      }
+  if (expirationTimer) clearTimeout(expirationTimer);
+  expirationTimer = undefined;
+  let next = Number.POSITIVE_INFINITY;
+  for (const guild of Object.values(store)) {
+    for (const warnings of Object.values(guild)) {
+      if (!warnings.length) continue;
+      const latest = warnings.reduce((value, warning) => Math.max(value, warning.issuedAt), 0);
+      next = Math.min(next, latest + WARNING_DURATION_MS);
     }
   }
-
-  if (!Number.isFinite(nextExpiration)) {
-    return;
-  }
-
+  if (!Number.isFinite(next)) return;
   expirationTimer = setTimeout(() => {
     expirationTimer = undefined;
-
-    void expireWarnings().catch((error) => {
-      console.error(
-        "Warning expiration failed:",
-        error,
-      );
-    });
-  }, Math.max(0, nextExpiration - Date.now()));
-
+    void expireWarnings().catch((error) => console.error("Warning expiration failed:", error));
+  }, Math.max(0, next - Date.now()));
   expirationTimer.unref();
 }
 
 async function persistStore(store: WarningStore) {
   await mkdir(dirname(dataPath), { recursive: true });
-
   const temporaryPath = `${dataPath}.${process.pid}.tmp`;
-
-  await writeFile(
-    temporaryPath,
-    `${JSON.stringify(store, null, 2)}\n`,
-    "utf8",
-  );
-
-  await rename(
-    temporaryPath,
-    dataPath,
-  );
+  await writeFile(temporaryPath, `${JSON.stringify(store, null, 2)}\\n`, "utf8");
+  await rename(temporaryPath, dataPath);
 }
 
-function updateStore<T>(
-  updater: (
-    store: WarningStore,
-    now: number,
-  ) => StoreUpdate<T>,
-) {
+function updateStore<T>(updater: (store: WarningStore, now: number) => StoreUpdate<T>) {
   const operation = operationQueue.then(async () => {
     const store = await getStore();
     const update = updater(store, Date.now());
-
     if (update.changed || storeNeedsPersistence) {
       await persistStore(store);
       storeNeedsPersistence = false;
     }
-
     scheduleNextExpiration(store);
-
     return update.result;
   });
-
-  operationQueue = operation.then(
-    () => undefined,
-    () => undefined,
-  );
-
+  operationQueue = operation.then(() => undefined, () => undefined);
   return operation;
 }
 
 export async function initializeWarningStore() {
-  await updateStore((store, now) => ({
-    result: undefined,
-    changed: removeExpiredWarnings(
-      store,
-      now,
-    ),
-  }));
+  await updateStore((store, now) => ({ result: undefined, changed: removeExpiredWarnings(store, now) }));
 }
 
-export function addWarning(
-  guildId: string,
-  memberId: string,
-) {
+export function addWarning(guildId: string, memberId: string, moderatorId = "unknown", reason = "") {
   return updateStore((store, now) => {
-    removeExpiredWarnings(
-      store,
-      now,
-    );
-
-    const guildWarnings =
-      (store[guildId] ??= {});
-
-    const warnings =
-      (guildWarnings[memberId] ??= []);
-
-    warnings.push({
-      issuedAt: now,
-    });
-
-    return {
-      result: warnings.length,
-      changed: true,
-    };
+    removeExpiredWarnings(store, now);
+    const warnings = (store[guildId] ??= {})[memberId] ??= [];
+    warnings.push({ issuedAt: now, moderatorId, reason: reason.slice(0, 1000) });
+    return { result: warnings.length, changed: true };
   });
 }
 
-export function removeWarning(
-  guildId: string,
-  memberId: string,
-) {
-  return updateStore((store, now) => {
-    const changed = removeExpiredWarnings(
-      store,
-      now,
-    );
-
-    const guildWarnings =
-      store[guildId];
-
-    const warnings =
-      guildWarnings?.[memberId];
-
-    if (!warnings?.length) {
-      return {
-        result: 0,
-        changed,
-      };
-    }
-
-    warnings.shift();
-
-    if (warnings.length === 0) {
-      delete guildWarnings[memberId];
-    }
-
-    if (
-      guildWarnings &&
-      Object.keys(guildWarnings).length === 0
-    ) {
-      delete store[guildId];
-    }
-
-    return {
-      result: warnings.length,
-      changed: true,
-    };
-  });
-}
-
-export async function getWarningCount(
-  guildId: string,
-  memberId: string,
-): Promise<number> {
+export function removeWarning(guildId: string, memberId: string) {
   return updateStore((store, now) => {
     const changed = removeExpiredWarnings(store, now);
-    return {
-      result: store[guildId]?.[memberId]?.length ?? 0,
-      changed,
-    };
+    const guild = store[guildId];
+    const warnings = guild?.[memberId];
+    if (!warnings?.length) return { result: 0, changed };
+    warnings.shift();
+    if (!warnings.length) delete guild[memberId];
+    if (guild && Object.keys(guild).length === 0) delete store[guildId];
+    return { result: warnings.length, changed: true };
   });
 }
 
-export function resetWarnings(
-  guildId: string,
-  memberId: string,
-) {
+export async function getWarningCount(guildId: string, memberId: string): Promise<number> {
   return updateStore((store, now) => {
-    const changed = removeExpiredWarnings(
-      store,
-      now,
-    );
+    const changed = removeExpiredWarnings(store, now);
+    return { result: store[guildId]?.[memberId]?.length ?? 0, changed };
+  });
+}
 
-    const guildWarnings =
-      store[guildId];
+export async function getWarningRecords(guildId: string, memberId: string): Promise<StoredWarning[]> {
+  return updateStore((store, now) => {
+    const changed = removeExpiredWarnings(store, now);
+    const records = store[guildId]?.[memberId] ?? [];
+    return { result: records.map((warning) => ({ ...warning })), changed };
+  });
+}
 
-    if (!guildWarnings?.[memberId]) {
-      return {
-        result: undefined,
-        changed,
-      };
-    }
+export async function getRecentWarnings(guildId: string, limit = 10): Promise<Array<StoredWarning & { memberId: string }>> {
+  return updateStore((store, now) => {
+    const changed = removeExpiredWarnings(store, now);
+    const records = Object.entries(store[guildId] ?? {}).flatMap(([memberId, warnings]) =>
+      warnings.map((warning) => ({ ...warning, memberId })));
+    records.sort((a, b) => b.issuedAt - a.issuedAt);
+    return { result: records.slice(0, Math.max(1, Math.min(25, limit))), changed };
+  });
+}
 
-    delete guildWarnings[memberId];
-
-    if (
-      Object.keys(guildWarnings).length === 0
-    ) {
-      delete store[guildId];
-    }
-
-    return {
-      result: undefined,
-      changed: true,
-    };
+export function resetWarnings(guildId: string, memberId: string) {
+  return updateStore((store, now) => {
+    const changed = removeExpiredWarnings(store, now);
+    const guild = store[guildId];
+    if (!guild?.[memberId]) return { result: undefined, changed };
+    delete guild[memberId];
+    if (Object.keys(guild).length === 0) delete store[guildId];
+    return { result: undefined, changed: true };
   });
 }
 
 export function expireWarnings() {
-  return updateStore((store, now) => ({
-    result: undefined,
-    changed: removeExpiredWarnings(
-      store,
-      now,
-    ),
-  }));
+  return updateStore((store, now) => ({ result: undefined, changed: removeExpiredWarnings(store, now) }));
 }
