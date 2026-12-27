@@ -359,7 +359,9 @@ export function installEmbedPolicy(
         payload: any,
         ...args: any[]
       ) => {
-        return originalReply(
+        const sourceEmbed = Array.isArray(payload?.embeds) ? payload.embeds[0] : undefined;
+        const metadata = sourceEmbed as (EmbedBuilder & { __gambliasTemplate?: string; __gambliasSnapshot?: any }) | undefined;
+        const result = originalReply(
           convertToComponentsV2(
             payload,
             message.guildId,
@@ -367,6 +369,19 @@ export function installEmbedPolicy(
           ),
           ...args,
         );
+        if (!metadata?.__gambliasTemplate || !metadata.__gambliasSnapshot) return result;
+        return Promise.resolve(result).then((sentMessage: any) => {
+          if (message.guildId && sentMessage?.id && sentMessage?.channelId) {
+            savePublishedEmbed({
+              guildId: message.guildId,
+              channelId: sentMessage.channelId,
+              messageId: sentMessage.id,
+              template: metadata.__gambliasTemplate,
+              style: metadata.__gambliasSnapshot,
+            });
+          }
+          return sentMessage;
+        });
       };
     },
   );
