@@ -1,12 +1,11 @@
 import {
   ActionRowBuilder,
-  ChatInputCommandInteraction,
-  Interaction,
   MessageFlags,
   PermissionFlagsBits,
   RoleSelectMenuBuilder,
   SlashCommandBuilder,
 } from "discord.js";
+import type { Interaction } from "discord.js";
 import type { RoleConfigStore, RoleTier } from "../storage/role-config-store.js";
 
 export const roleSetupCommands = [
@@ -28,11 +27,11 @@ export async function handleRoleSetupInteraction(
   interaction: Interaction,
   store: RoleConfigStore,
 ): Promise<boolean> {
-  if (!interaction.isChatInputCommand() && !interaction.isRoleSelectMenu()) {
-    return false;
-  }
+  if (interaction.isChatInputCommand()) {
+    if (interaction.commandName !== "setup_upper" && interaction.commandName !== "setup_staff") {
+      return false;
+    }
 
-  if (interaction.commandName === "setup_upper" || interaction.commandName === "setup_staff") {
     if (!interaction.guildId) {
       await interaction.reply({
         content: "الأوامر دي متاحة داخل السيرفرات فقط.",
@@ -65,7 +64,7 @@ export async function handleRoleSetupInteraction(
     return true;
   }
 
-  if (!interaction.customId.startsWith("role-setup:")) {
+  if (!interaction.isRoleSelectMenu() || !interaction.customId.startsWith("role-setup:")) {
     return false;
   }
 
@@ -96,7 +95,8 @@ export async function handleRoleSetupInteraction(
 
   const tier: RoleTier = tierValue;
   const selectedRoleIds = interaction.values;
-  const config = store.setRoles(interaction.guildId, tier, selectedRoleIds);
+  store.setRoles(interaction.guildId, tier, selectedRoleIds);
+
   const label = tier === "upper" ? "الإدارة العليا" : "الإدارة الأقل";
   const mentions = selectedRoleIds.map((roleId) => `<@&${roleId}>`).join("، ");
 
@@ -104,8 +104,5 @@ export async function handleRoleSetupInteraction(
     content: `تم حفظ رولات ${label}: ${mentions}\nأولوية الإدارة العليا تظل أعلى عند اجتماع المستويين.`,
     components: [],
   });
-
-  // Read back after writing so the persistence path is exercised in production.
-  void config;
   return true;
 }
