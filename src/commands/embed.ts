@@ -433,6 +433,14 @@ function buildEditor(
     );
 
   const fields = draft.style.fields ?? [];
+  const selectedTemplate = EMBED_TEMPLATES.find((item) => item.value === draft.template);
+  const targetNotice = draft.targetMessageId
+    ? new TextDisplayBuilder().setContent(
+        draft.language === "ar"
+          ? "### تعديل رسالة منشورة\n**النظام المرتبط:** " + (selectedTemplate?.ar ?? draft.template) + "\n**Message ID:** \`" + draft.targetMessageId + "\`\nسيتم تحديث نفس الرسالة عند الحفظ، ولن يتم إرسال نسخة جديدة."
+          : "### Editing a published message\n**Associated system:** " + (selectedTemplate?.en ?? draft.template) + "\n**Message ID:** \`" + draft.targetMessageId + "\`\nSaving updates this same message; no duplicate will be posted.",
+      )
+    : undefined;
 
   const fieldSelector = new StringSelectMenuBuilder()
     .setCustomId(`embed_field_select:${draftId}`)
@@ -455,6 +463,7 @@ function buildEditor(
     return {
       components: [
         buildPreview(draft.style, draft),
+        ...(targetNotice ? [targetNotice] : []),
         new ActionRowBuilder<StringSelectMenuBuilder>()
           .addComponents(templateMenu),
         new ActionRowBuilder<StringSelectMenuBuilder>()
@@ -484,6 +493,7 @@ function buildEditor(
   return {
     components: [
       buildPreview(draft.style, draft),
+      ...(targetNotice ? [targetNotice] : []),
       new ActionRowBuilder<StringSelectMenuBuilder>()
         .addComponents(templateMenu),
       new ActionRowBuilder<StringSelectMenuBuilder>()
