@@ -17,3 +17,9 @@ test("rejects missing, malformed, incomplete, and non-object JSON", () => {
   assert.throws(() => parseModelJsonObject('{"action":"say"'), /incomplete JSON/);
   assert.throws(() => parseModelJsonObject('["not","an","object"]'), /no JSON object/);
 });
+test("preserves ordered multi-step action plans", () => {
+  const plan = parseModelJsonObject('{"steps":[{"action":"create_category","category":"Community"},{"action":"create_channel","value":"chat","category":"Community"}]}');
+  assert.equal(Array.isArray(plan.steps), true);
+  assert.deepEqual((plan.steps as Array<{action:string}>).map((step) => step.action), ["create_category", "create_channel"]);
+});
+
