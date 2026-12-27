@@ -38,6 +38,7 @@ client.once(Events.ClientReady, (readyClient) => {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && await handlePingInteraction(interaction)) return;
     await handleRoleSetupInteraction(interaction, roleConfigStore);
   } catch (error) {
     console.error("Failed to process interaction:", error);
