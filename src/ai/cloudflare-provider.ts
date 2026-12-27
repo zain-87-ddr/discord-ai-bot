@@ -47,7 +47,10 @@ export class CloudflareAIProvider implements AIProvider {
       throw new Error(`Cloudflare AI request failed (${response.status}): ${detail || "unknown provider error"}`);
     }
     const answer = (payload.result?.choices?.[0]?.message?.content ?? payload.result?.response ?? "").trim();
-    if (!answer) {\n      const resultKeys = payload.result && typeof payload.result === "object" ? Object.keys(payload.result).join(", ") : "no result object";\n      throw new Error(`Cloudflare AI returned no text (HTTP ${response.status}; result fields: ${resultKeys}).`);\n    }
+    if (!answer) {
+      const resultKeys = payload.result && typeof payload.result === "object" ? Object.keys(payload.result).join(", ") : "no result object";
+      throw new Error(`Cloudflare AI returned no text (HTTP ${response.status}; result fields: ${resultKeys}).`);
+    }
     return answer;
   }
 
