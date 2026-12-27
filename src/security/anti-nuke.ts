@@ -1,5 +1,4 @@
 import { AuditLogEvent, Events, PermissionFlagsBits, type Client, type Guild, type GuildMember } from "discord.js";
-import type { RoleConfigStore } from "../storage/role-config-store.js";
 
 const WINDOW_MS = 10_000;
 const ENFORCEMENT_COOLDOWN_MS = 60_000;
@@ -41,10 +40,8 @@ function addToWindow(key: string, now: number): number {
   return recent.length;
 }
 
-function isTrustedAdministrator(guild: Guild, member: GuildMember, roleConfigStore: RoleConfigStore): boolean {
-  if (member.id === guild.ownerId) return true;
-  const trustedRoleIds = roleConfigStore.get(guild.id).upperRoleIds;
-  return trustedRoleIds.some((roleId) => member.roles.cache.has(roleId));
+function isGuildOwner(guild: Guild, member: GuildMember): boolean {
+  return member.id === guild.ownerId;
 }
 
 async function sendSecurityAlert(guild: Guild, message: string): Promise<void> {
@@ -63,7 +60,7 @@ async function sendSecurityAlert(guild: Guild, message: string): Promise<void> {
   });
 }
 
-async function containExecutor(guild: Guild, executorId: string, roleConfigStore: RoleConfigStore, reason: string): Promise<void> {
+async function containExecutor(guild: Guild, executorId: string, reason: string): Promise<void> {
   if (executorId === guild.client.user?.id) return;
 
   const now = Date.now();
@@ -73,8 +70,8 @@ async function containExecutor(guild: Guild, executorId: string, roleConfigStore
 
   try {
     const member = await guild.members.fetch(executorId);
-    if (isTrustedAdministrator(guild, member, roleConfigStore)) {
-      await sendSecurityAlert(guild, `⚠️ Anti-Nuke رصد نشاطًا إداريًا كثيفًا من مسؤول موثوق (${member.user.tag})، ولم يغيّر رتبته تلقائيًا. السبب: ${reason}`);
+    if (isGuildOwner(guild, member)) {
+      await sendSecurityAlert(guild, `⚠️ Anti-Nuke رصد نشاطًا إداريًا كثيفًا من مالك السيرفر (${member.user.tag})؛ تم استثناء المالك من إزالة الرولات تلقائيًا. السبب: ${reason}`);
       return;
     }
 
@@ -106,7 +103,7 @@ async function containExecutor(guild: Guild, executorId: string, roleConfigStore
  * Watches Discord audit-log events for destructive bursts.
  * Requires GuildModeration intent, View Audit Log and Manage Roles.
  */
-export function registerAntiNuke(client: Client, roleConfigStore: RoleConfigStore): void {
+export function registerAntiNuke(client: Client): void {
   client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
     try {
       const executorId = entry.executorId;
@@ -132,7 +129,7 @@ export function registerAntiNuke(client: Client, roleConfigStore: RoleConfigStor
       else if (roleDeleteCount >= ROLE_DELETE_LIMIT) reason = `حذف ${roleDeleteCount} رولات خلال ${WINDOW_MS / 1000} ثوانٍ`;
       else if (destructiveCount >= COMBINED_DESTRUCTIVE_LIMIT) reason = `تنفيذ ${destructiveCount} إجراءات تدميرية خلال ${WINDOW_MS / 1000} ثوانٍ`;
 
-      if (reason) await containExecutor(guild, executorId, roleConfigStore, reason);
+      if (reason) await containExecutor(guild, executorId, reason);
     } catch (error) {
       console.error("[AntiNuke] Audit-log event handling failed:", error);
     }
