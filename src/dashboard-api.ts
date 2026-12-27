@@ -1,0 +1,101 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { timingSafeEqual } from "node:crypto";
+import type { Client } from "discord.js";
+import {
+  getGuildSettings,
+  setWelcomeSystemConfig,
+  setGuildLanguage,
+} from "./settings/guild-settings.js";
+
+function send(response: ServerResponse, status: number, data: unknown): void {
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  response.end(JSON.stringify(data));
+}
+
+function authorized(request: IncomingMessage): boolean {
+  const expected = process.env.BOT_API_SECRET?.trim();
+  const supplied = request.headers.authorization?.replace(/^Bearer\s+/i, "").trim();
+  if (!expected || !supplied) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(supplied);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function readBody(request: IncomingMessage): Promise<unknown> {
+  let raw = "";
+  for await (const chunk of request) {
+    raw += chunk.toString();
+    if (raw.length > 32_000) throw new Error("Request body too large.");
+  }
+  return raw ? JSON.parse(raw) : {};
+}
+
+export function startDashboardApi(client: Client): void {
+  const secret = process.env.BOT_API_SECRET?.trim();
+  if (!secret || secret.length < 32) {
+    console.warn("Dashboard API disabled: set BOT_API_SECRET to a random value of at least 32 characters.");
+    return;
+  }
+
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url ?? "/", "http://localhost");
+    if (request.method === "GET" && url.pathname === "/health") {
+      send(response, 200, { ok: true, botReady: client.isReady(), botUser: client.user?.tag ?? null });
+      return;
+    }
+    if (!authorized(request)) {
+      send(response, 401, { error: "Unauthorized." });
+      return;
+    }
+
+    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/settings$/);
+    if (!match) {
+      send(response, 404, { error: "Not found." });
+      return;
+    }
+    const guildId = match[1];
+    const guild = client.guilds.cache.get(guildId);
+    if (!guild) {
+      send(response, 404, { error: "The bot is not a member of this server." });
+      return;
+    }
+
+    try {
+      if (request.method === "GET") {
+        send(response, 200, { guild: { id: guild.id, name: guild.name }, settings: await getGuildSettings(guildId) });
+        return;
+      }
+      if (request.method === "PATCH") {
+        const body = await readBody(request) as Record<string, unknown>;
+        const current = await getGuildSettings(guildId);
+        if (body.language !== undefined) {
+          if (body.language !== "ar" && body.language !== "en") {
+            send(response, 400, { error: "language must be ar or en." }); return;
+          }
+          await setGuildLanguage(guildId, body.language);
+        }
+        if (body.welcomeChannelId !== undefined || body.welcomeRulesChannelId !== undefined || body.welcomeMessageTemplate !== undefined) {
+          const channelId = String(body.welcomeChannelId ?? current.welcomeChannelId ?? "");
+          const rulesId = String(body.welcomeRulesChannelId ?? current.welcomeRulesChannelId ?? "");
+          const template = String(body.welcomeMessageTemplate ?? current.welcomeMessageTemplate ?? "");
+          if (!/^\d{17,20}$/.test(channelId) || !/^\d{17,20}$/.test(rulesId) || template.length > 1800) {
+            send(response, 400, { error: "Provide valid welcome and rules channel IDs and a message under 1800 characters." }); return;
+          }
+          if (!guild.channels.cache.has(channelId) || !guild.channels.cache.has(rulesId)) {
+            send(response, 400, { error: "One or more channels do not belong to this server." }); return;
+          }
+          await setWelcomeSystemConfig(guildId, channelId, rulesId, template);
+        }
+        send(response, 200, { ok: true, settings: await getGuildSettings(guildId) });
+        return;
+      }
+      send(response, 405, { error: "Method not allowed." });
+    } catch (error) {
+      console.error("Dashboard API request failed:", error);
+      send(response, 500, { error: "Internal API error." });
+    }
+  });
+
+  const port = Number(process.env.PORT ?? 8080);
+  server.listen(port, "0.0.0.0", () => console.info(`Dashboard API listening on port ${port}.`));
+}
