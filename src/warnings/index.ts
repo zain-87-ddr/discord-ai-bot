@@ -8,6 +8,8 @@ import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { localizeModerationText } from "../i18n/moderation.ts";
 import { addWarning, getWarningCount, getWarningRecords, getRecentWarnings, initializeWarningStore } from "./store.ts";
 import { MAX_WARNINGS, WARNING_TIMEOUT_MS, getWarningAction } from "./policy.ts";
+import { sendModerationNotice } from "../moderation/dm.ts";
+import { setWarningResetNotifier } from "./store.ts";
 
 
 async function reply(message: Message, content: string) {
@@ -114,11 +116,17 @@ async function handleWarn(message: Message) {
     action = "timeout";
   }
 
+  const language = await getGuildTextLanguage(message.guild.id);
+  if (action === "ban") {
+    await sendModerationNotice(target.user, message.guild, { kind: "ban", reason, count }, language);
+  } else {
+    await sendModerationNotice(target.user, message.guild, { kind: "warn", reason, count, timeoutApplied: action === "timeout" }, language);
+  }
+
   await sendWarnLog(message.guild, target.user.username, target.toString(), target.id, message.author.toString(), reason, count);
   if (action === "ban") {
     await sendMaxWarningLog(message.guild, target.user.username, target.toString(), target.id, message.author.toString());
   }
-  const language = await getGuildTextLanguage(message.guild.id);
   const embed = warningEmbed(target, message.member, reason, count, action);
   if (language === "en") {
     embed.setTitle(action === "ban" ? "🚨 Member banned after nine warnings" : action ? "⏱️ Warning recorded and timeout applied" : "⚠️ Warning recorded");
@@ -189,6 +197,14 @@ async function handleLastWarnings(message: Message) {
 }
 
 export function registerWarningSystem(client: Client) {
+  setWarningResetNotifier(async (guildId, memberId) => {
+    const guild = await client.guilds.fetch(guildId).catch(() => null);
+    if (!guild) return;
+    const user = await client.users.fetch(memberId).catch(() => null);
+    if (!user) return;
+    const language = await getGuildTextLanguage(guildId);
+    await sendModerationNotice(user, guild, { kind: "warnings_reset" }, language);
+  });
   void initializeWarningStore().catch((error) => console.error("Could not initialize warning store:", error));
   client.on(Events.MessageCreate, async (message) => {
     if (!message.guild || message.author.bot) return;
