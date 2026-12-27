@@ -13,6 +13,7 @@ import { sendTimeoutLog } from "../logs/index.ts";
 import { hasBotPermission } from "../permissions/permissions.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
 import { createUndoRow } from "../moderation/undo.ts";
+import { sendModerationNotice } from "../moderation/dm.ts";
 import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import {
@@ -370,6 +371,8 @@ async function handleTimeout(message: Message) {
 
     throw error;
   }
+
+  await sendModerationNotice(target.user, message.guild, { kind: "timeout", reason: reasonInput, duration: parsedDuration.label }, language);
 
   if (referencedMessage) {
     try {
