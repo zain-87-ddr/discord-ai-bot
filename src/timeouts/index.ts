@@ -226,204 +226,106 @@ async function resolveTarget(
 }
 
 async function handleTimeout(message: Message) {
-  if (
-    !message.guild ||
-    !message.member ||
-    message.author.bot
-  ) {
-    return;
-  }
-
-  const input = await getLocalizedCommandRemainder(
-    message.guild.id,
-    message.content,
-    "timeout",
-  );
-
-  if (input === null) {
-    return;
-  }
+  if (!message.guild || !message.member || message.author.bot) return;
+  const input = await getLocalizedCommandRemainder(message.guild.id, message.content, "timeout");
+  if (input === null) return;
 
   const moderator = message.member;
   const language = await getGuildTextLanguage(message.guild.id);
-
-  if (
-    !hasBotPermission(
-      message.guild.id,
-      moderator,
-      "moderation.timeout",
-    )
-  ) {
-    await reply(
-      message,
-      "❌ مش مسموح لك تستخدم Permission **Timeout**.",
-    );
-
+  if (!hasBotPermission(message.guild.id, moderator, "moderation.timeout")) {
+    await reply(message, "❌ مش مسموح لك تستخدم Permission **Timeout**.");
     return;
   }
 
-  const {
-    target,
-    reason: targetInput,
-    referencedMessage,
-  } = await resolveTarget(message, input);
-
-  if (!target) {
-    await reply(
-      message,
-      "يرجى الرد على رسالة العضو أو ذكره بعد الأمر.",
-    );
-
-    return;
-  }
-
-  const parsedDuration = parseDuration(targetInput, language);
-
-  if (!parsedDuration) {
-    await reply(
-      message,
-      "⏱️ مدة التايم غير صالحة. استخدم مدة مثل 5m أو 10m أو 30m أو 1h أو 1d، وبحد أقصى 28 يومًا.",
-    );
-
-    return;
-  }
-
-  const reasonInput = targetInput
-    .replace(/^\d+[mhd](?:\s+|$)/i, "")
-    .trim();
-
-  if (!reasonInput) {
-    await reply(
-      message,
-      "يرجى كتابة سبب التايم.",
-    );
-
-    return;
-  }
-
-  if (
-    target.id === moderator.id ||
-    target.id === message.guild.ownerId ||
-    moderator.roles.highest.comparePositionTo(
-      target.roles.highest,
-    ) <= 0
-  ) {
-    await reply(
-      message,
-      "🚫 لا يمكنك عمل تايم لشخص رتبته أعلى منك أو مساوية لرتبتك.",
-    );
-
-    return;
-  }
-
-  const botMember =
-    message.guild.members.me ??
-    (await message.guild.members.fetchMe());
-
-  if (
-    target.id === message.client.user?.id ||
-    target.permissions.has(PermissionFlagsBits.Administrator) ||
-    !botMember.permissions.has(
-      PermissionFlagsBits.ModerateMembers,
-    ) ||
-    botMember.roles.highest.comparePositionTo(
-      target.roles.highest,
-    ) <= 0
-  ) {
-    await reply(
-      message,
-      "لا يستطيع البوت عمل تايم لهذا العضو بسبب الصلاحيات أو ترتيب الرتب.",
-    );
-
-    return;
-  }
-
-  const channel = message.channel;
-
-  if (!channel.isSendable()) {
-    await reply(
-      message,
-      "لا يمكن إرسال رسالة التايم في هذه القناة.",
-    );
-
-    return;
-  }
-
-  const previousTimeoutUntil =
-    target.communicationDisabledUntilTimestamp;
-
-  try {
-    await target.timeout(
-      parsedDuration.durationMs,
-      reasonInput.slice(0, 512),
-    );
-  } catch (error) {
-    const apiError = error as { code?: number };
-
-    if (apiError.code === 50013) {
-      await reply(
-        message,
-        "فشل التايم: البوت لا يملك الصلاحيات الكافية لهذا العضو. تأكد من صلاحية Moderate Members وترتيب الرتب، وتأكد أن العضو ليس لديه Administrator.",
-      );
-
-      return;
+  const targets: GuildMember[] = [];
+  let remaining = input.trim();
+  const seen = new Set<string>();
+  while (true) {
+    const match = remaining.match(/^<@!?(\d+)>\s*/);
+    if (!match) break;
+    remaining = remaining.slice(match[0].length);
+    if (!seen.has(match[1])) {
+      seen.add(match[1]);
+      const member = await message.guild.members.fetch(match[1]).catch(() => null);
+      if (member) targets.push(member);
     }
-
-    throw error;
   }
 
-  await sendModerationNotice(target.user, message.guild, { kind: "timeout", reason: reasonInput, duration: parsedDuration.label }, language);
+  let referencedMessage: Message | undefined;
+  if (!targets.length) {
+    const resolved = await resolveTarget(message, input);
+    if (resolved.target) {
+      targets.push(resolved.target);
+      referencedMessage = resolved.referencedMessage;
+    }
+    remaining = resolved.reason;
+  }
+  if (!targets.length) {
+    await reply(message, "يرجى ذكر عضو واحد أو أكثر بعد الأمر، أو الرد على رسالة العضو.");
+    return;
+  }
+
+  const parsedDuration = parseDuration(remaining, language);
+  if (!parsedDuration) {
+    await reply(message, "⏱️ مدة التايم غير صالحة. استخدم 5m أو 10m أو 30m أو 1h أو 1d، وبحد أقصى 28 يومًا.");
+    return;
+  }
+  const reasonInput = remaining.replace(/^\d+[mhd](?:\s+|$)/i, "").trim();
+  if (!reasonInput) {
+    await reply(message, "اكتب سبب التايم بعد المنشنات والمدة.");
+    return;
+  }
+  if (!message.channel.isSendable()) {
+    await reply(message, "لا يمكن إرسال نتيجة التايم في هذه القناة.");
+    return;
+  }
+
+  const botMember = message.guild.members.me ?? await message.guild.members.fetchMe();
+  const results: string[] = [];
+  for (const target of targets) {
+    try {
+      if (target.id === moderator.id || target.id === message.guild.ownerId ||
+          moderator.roles.highest.comparePositionTo(target.roles.highest) <= 0) {
+        results.push(`❌ ${target}: لا يمكنك عمل تايم لنفسك أو لمالك السيرفر أو لعضو رتبته أعلى أو مساوية.`);
+        continue;
+      }
+      if (target.id === message.client.user?.id ||
+          target.permissions.has(PermissionFlagsBits.Administrator) ||
+          !botMember.permissions.has(PermissionFlagsBits.ModerateMembers) ||
+          botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0) {
+        results.push(`❌ ${target}: البوت لا يستطيع تطبيق التايم بسبب الصلاحيات أو ترتيب الرتب.`);
+        continue;
+      }
+
+      const previousTimeoutUntil = target.communicationDisabledUntilTimestamp;
+      await target.timeout(parsedDuration.durationMs, reasonInput.slice(0, 512));
+      await sendModerationNotice(target.user, message.guild, { kind: "timeout", reason: reasonInput, duration: parsedDuration.label }, language);
+      await sendTimeoutLog(message.guild, target.user.username, target.toString(), target.id, moderator.toString(), parsedDuration.label, reasonInput);
+
+      const embed = localizeModerationEmbed(
+        applyEmbedStyle(message.guild.id, "timeout", timeoutEmbed(target, moderator, parsedDuration.label, reasonInput), {
+          member: target.toString(), moderator: moderator.toString(), reason: reasonInput, duration: parsedDuration.label,
+        }),
+        language,
+      );
+      const undoRow = createUndoRow({
+        kind: "timeout", guildId: message.guild.id, targetId: target.id, moderatorId: moderator.id,
+        reason: reasonInput, previousTimeoutUntil,
+      });
+      await message.channel.send({ embeds: [embed], components: [undoRow] });
+      results.push(`⏱️ ${target} — تم تطبيق تايم ${parsedDuration.label}`);
+    } catch (error) {
+      console.error(`Bulk timeout failed for ${target.id}:`, error);
+      results.push(`❌ ${target}: فشل التنفيذ بسبب الصلاحيات أو خطأ من Discord.`);
+    }
+  }
 
   if (referencedMessage) {
-    try {
-      await referencedMessage.delete();
-    } catch {
-      // The timeout succeeded; message deletion is optional.
-    }
+    try { await referencedMessage.delete(); } catch { /* optional cleanup */ }
   }
-
-  await sendTimeoutLog(
-    message.guild,
-    target.user.username,
-    target.toString(),
-    target.id,
-    moderator.toString(),
-    parsedDuration.label,
-    reasonInput,
-  );
-
-  const embed = localizeModerationEmbed(
-    applyEmbedStyle(
-      message.guild.id,
-      "timeout",
-      timeoutEmbed(
-        target,
-        moderator,
-        parsedDuration.label,
-        reasonInput,
-      ),
-      {
-        member: target.toString(),
-        moderator: moderator.toString(),
-        reason: reasonInput,
-        duration: parsedDuration.label,
-      },
-    ),
-    language,
-  );
-
-  const undoRow = createUndoRow({
-    kind: "timeout",
-    guildId: message.guild.id,
-    targetId: target.id,
-    moderatorId: moderator.id,
-    reason: reasonInput,
-    previousTimeoutUntil,
-  });
-
-  await channel.send({
-    embeds: [embed],
-    components: [undoRow],
+  await message.channel.send({
+    content: `**نتيجة التايم الجماعي**\nالمدة: ${parsedDuration.label}\nالسبب: ${reasonInput.slice(0, 500)}\n${results.join("\n")}`,
+    allowedMentions: { parse: [] },
   });
 }
 
