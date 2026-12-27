@@ -856,6 +856,46 @@ function buildEditorModal(
   }
 }
 
+function recoverPublishedVariables(style: EmbedStyle): Record<string, string | number | null | undefined> {
+  const variables: Record<string, string | number | null | undefined> = {};
+  for (const field of style.fields ?? []) {
+    const label = field.name.replace(/[^\\p{L}\\p{N}]/gu, "").toLowerCase();
+    if (label.includes("member") || label.includes("العضو")) variables.member ??= field.value;
+    if (label.includes("moderator") || label.includes("بواسطة")) variables.moderator ??= field.value;
+    if (label.includes("reason") || label.includes("السبب")) variables.reason ??= field.value;
+    if (label.includes("duration") || label.includes("المدة")) variables.duration ??= field.value;
+    if (label.includes("warning") || label.includes("التحذيرات")) variables.count ??= field.value;
+    if (label.includes("channel") || label.includes("القناة")) variables.channel ??= field.value;
+    if (label.includes("role") || label.includes("الرتبة")) variables.role ??= field.value;
+    if (label.includes("ticket") || label.includes("التذكرة")) variables.ticket ??= field.value;
+  }
+  return variables;
+}
+
+function restorePublishedPlaceholders(
+  style: EmbedStyle,
+  variables: Record<string, string | number | null | undefined>,
+): EmbedStyle {
+  const restored = structuredClone(style);
+  const entries = Object.entries(variables)
+    .filter(([, value]) => value !== undefined && value !== null && String(value).length > 0)
+    .sort((a, b) => String(b[1]).length - String(a[1]).length);
+  const restore = (value: string) => entries.reduce(
+    (result, [key, raw]) => result.split(String(raw)).join(`{${key}}`),
+    value,
+  );
+  if (restored.title !== undefined) restored.title = restore(restored.title);
+  if (restored.description !== undefined) restored.description = restore(restored.description);
+  if (restored.author) restored.author.name = restore(restored.author.name);
+  if (restored.footer) restored.footer.text = restore(restored.footer.text);
+  if (restored.fields) restored.fields = restored.fields.map(field => ({
+    ...field,
+    name: restore(field.name),
+    value: restore(field.value),
+  }));
+  return restored;
+}
+
 export const embedCommand: BotCommand = {
   data: new SlashCommandBuilder()
     .setName("embed")
@@ -928,6 +968,7 @@ export const embedCommand: BotCommand = {
 
     const template: EmbedTemplate = published?.template ?? "warning";
 
+    const publishedVariables = published?.variables ?? (published ? recoverPublishedVariables(published.style) : {});
     const draft: Draft = {
       userId: interaction.user.id,
       guildId: interaction.guild.id,
@@ -936,10 +977,10 @@ export const embedCommand: BotCommand = {
       guildEmojis,
       templatePage: 0,
       ...(published ? { targetChannelId: published.channelId, targetMessageId: published.messageId } : {}),
-      style: structuredClone(
-        published?.style ?? getEmbedStyle(interaction.guild.id, template) ?? {},
-      ),
-      variables: structuredClone(published?.variables ?? {}),
+      style: published
+        ? restorePublishedPlaceholders(published.style, publishedVariables)
+        : structuredClone(getEmbedStyle(interaction.guild.id, template) ?? {}),
+      variables: structuredClone(publishedVariables),
     };
 
     drafts.set(draftId, draft);
