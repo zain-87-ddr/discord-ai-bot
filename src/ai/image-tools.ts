@@ -204,7 +204,7 @@ async function generateImage(accountId: string, apiToken: string, prompt: string
 }
 
 function visionText(value: unknown, depth = 0): string {
-  if (depth > 5 || value === null || value === undefined) return "";
+  if (depth > 8 || value === null || value === undefined) return "";
   if (typeof value === "string") return value.trim();
   if (Array.isArray(value)) {
     for (const item of value) {
@@ -215,31 +215,37 @@ function visionText(value: unknown, depth = 0): string {
   }
   if (typeof value !== "object") return "";
   const record = value as Record<string, unknown>;
-  for (const key of ["answer", "caption", "description", "response", "text", "output", "generated_text"]) {
-    const found = visionText(record[key], depth + 1);
+  const preferredKeys = ["answer", "caption", "description", "response", "text", "output", "generated_text"];
+  for (const key of preferredKeys) {
+    if (key in record) {
+      const found = visionText(record[key], depth + 1);
+      if (found) return found;
+    }
+  }
+  // Cloudflare may wrap model output inside result.result or another envelope.
+  // Search remaining nested values after checking the known text fields.
+  for (const [key, nested] of Object.entries(record)) {
+    if (preferredKeys.includes(key) || key === "usage" || key === "errors" || key === "messages") continue;
+    const found = visionText(nested, depth + 1);
     if (found) return found;
   }
   return "";
 }
 
-function safeResponseShape(value: unknown): string {
-  if (!value || typeof value !== "object") return typeof value;
+function safeResponseShape(value: unknown, depth = 0): unknown {
+  if (depth > 5) return "max-depth";
+  if (value === null) return "null";
+  if (Array.isArray(value)) return value.slice(0, 5).map((item) => safeResponseShape(item, depth + 1));
+  if (typeof value === "string") return `string(${value.length})`;
+  if (typeof value !== "object") return typeof value;
   const record = value as Record<string, unknown>;
   const summary: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(record)) {
-    if (key === "result" && item && typeof item === "object") {
-      const nested = item as Record<string, unknown>;
-      summary.result = Object.fromEntries(Object.entries(nested).map(([nestedKey, nestedValue]) => [
-        nestedKey,
-        typeof nestedValue === "string" ? `string(${nestedValue.length})` : nestedValue === null ? "null" : typeof nestedValue,
-      ]));
-    } else if (key === "errors") {
-      summary.errors = item;
-    } else {
-      summary[key] = typeof item === "string" ? `string(${item.length})` : item === null ? "null" : typeof item;
-    }
+  for (const [key, item] of Object.entries(record).slice(0, 25)) {
+    if (key === "errors") summary.errors = item;
+    else if (key === "messages" || key === "usage") summary[key] = typeof item === "object" && item !== null ? safeResponseShape(item, depth + 1) : typeof item;
+    else summary[key] = safeResponseShape(item, depth + 1);
   }
-  return JSON.stringify(summary).slice(0, 900);
+  return summary;
 }
 
 async function understandImage(accountId: string, apiToken: string, image: ImagePayload, question: string): Promise<string> {
