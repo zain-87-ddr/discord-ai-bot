@@ -6,7 +6,12 @@ const API_BASE = "https://api.cloudflare.com/client/v4";
 type CloudflareResponse = {
   success?: boolean;
   errors?: Array<{ message?: string }>;
-  result?: { response?: string };
+  result?: {
+    response?: string;
+    choices?: Array<{
+      message?: { content?: string | null };
+    }>;
+  };
 };
 
 export type CloudflareAIProviderConfig = {
@@ -61,8 +66,17 @@ export class CloudflareAIProvider implements AIProvider {
       throw new Error(`Cloudflare AI request failed (${response.status}): ${detail || "unknown provider error"}`);
     }
 
-    const answer = payload.result?.response?.trim();
-    if (!answer) throw new Error("Cloudflare AI returned an empty response.");
+    // Gemma's REST response uses the OpenAI-compatible choices shape.
+    // Keep result.response as a fallback for models using the older shape.
+    const answer = (
+      payload.result?.choices?.[0]?.message?.content ??
+      payload.result?.response ??
+      ""
+    ).trim();
+
+    if (!answer) {
+      throw new Error("Cloudflare AI returned no text. Check the selected model's response format.");
+    }
     return answer;
   }
 }
