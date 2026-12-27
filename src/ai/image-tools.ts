@@ -1,4 +1,4 @@
-import { AttachmentBuilder, type Attachment, type Message } from "discord.js";
+import { type Attachment, type Message } from "discord.js";
 import type { ConversationRequest } from "../discord/message-intake.js";
 
 const API_BASE = "https://api.cloudflare.com/client/v4";
@@ -138,8 +138,49 @@ function imagePayloadFromBytes(bytes: Buffer): ImagePayload {
   throw new Error("نموذج الصور رجّع بيانات لا تبدو كملف PNG أو JPG أو WebP صالح.");
 }
 
-function imageAttachment(payload: ImagePayload, filename: string): AttachmentBuilder {
-  return new AttachmentBuilder(payload.bytes, { name: filename });
+async function sendImageReply(
+  message: Message,
+  payload: ImagePayload,
+  filename: string,
+  content: string,
+): Promise<void> {
+  // FadeHost's @discordjs/rest proxy has accepted message requests while dropping
+  // multipart attachments. Use native fetch for this upload so the multipart body
+  // reaches Discord's attachment endpoint without passing through that proxy.
+  const token = message.client.token;
+  if (!token) throw new Error("تعذر الوصول إلى توكن البوت لإرسال الصورة.");
+  const form = new FormData();
+  form.append("payload_json", JSON.stringify({
+    content,
+    message_reference: {
+      message_id: message.id,
+      channel_id: message.channelId,
+      ...(message.guildId ? { guild_id: message.guildId } : {}),
+    },
+    allowed_mentions: { replied_user: false },
+  }));
+  form.append("files[0]", new Blob([new Uint8Array(payload.bytes)], { type: payload.contentType }), filename);
+
+  const response = await fetch(`https://discord.com/api/v10/channels/${encodeURIComponent(message.channelId)}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bot ${token}` },
+    body: form,
+    signal: AbortSignal.timeout(45_000),
+  });
+  const raw = await response.text();
+  let result: { attachments?: Array<{ id?: string; filename?: string; content_type?: string }> } = {};
+  try {
+    result = JSON.parse(raw) as typeof result;
+  } catch {
+    // Keep the HTTP status as the actionable diagnostic below.
+  }
+  if (!response.ok) {
+    throw new Error(`Discord image upload failed (${response.status}): ${raw.slice(0, 350) || "empty response"}`);
+  }
+  const uploaded = result.attachments?.some((item) =>
+    Boolean(item.id) && (item.filename === filename || item.content_type?.startsWith("image/")),
+  );
+  if (!uploaded) throw new Error("Discord received the request but returned no confirmed image attachment.");
 }
 
 async function generateImage(accountId: string, apiToken: string, prompt: string): Promise<ImagePayload> {
@@ -222,12 +263,8 @@ export async function handleImageRequest(
     if (shouldGenerate) {
       const image = await generateImage(config.accountId, config.apiToken, prompt);
       console.info(`Image generation produced ${image.bytes.length} bytes (${image.contentType}). Uploading to Discord.`);
-      const sent = await message.reply({
-        content: "الصورة الناتجة:",
-        files: [imageAttachment(image, `generated-${Date.now()}.${image.extension}`)],
-        allowedMentions: { repliedUser: false },
-      });
-      if (sent.attachments.size !== 1) throw new Error("Discord accepted the message but did not confirm an image attachment.");
+      const filename = `generated-${Date.now()}.${image.extension}`;
+      await sendImageReply(message, image, filename, "الصورة الناتجة:");
       await status.edit({ content: "تم إنشاء الصورة وإرسالها بنجاح.", allowedMentions: { parse: [] } });
       return true;
     }
@@ -243,12 +280,8 @@ export async function handleImageRequest(
         return true;
       }
       const edited = await editImage(config.accountId, config.apiToken, attachment.url, prompt);
-      const sent = await message.reply({
-        content: "الصورة بعد التعديل:",
-        files: [imageAttachment(edited, `edited-${Date.now()}.${edited.extension}`)],
-        allowedMentions: { repliedUser: false },
-      });
-      if (sent.attachments.size !== 1) throw new Error("Discord did not confirm the edited image attachment.");
+      const filename = `edited-${Date.now()}.${edited.extension}`;
+      await sendImageReply(message, edited, filename, "الصورة بعد التعديل:");
       await status.edit({ content: "تم تعديل الصورة وإرسالها بنجاح.", allowedMentions: { parse: [] } });
       return true;
     }
