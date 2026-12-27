@@ -1,5 +1,6 @@
 import {
   ActionRowBuilder,
+  EmbedBuilder,
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
@@ -30,6 +31,44 @@ export function isServerManagementRequest(prompt: string): boolean {
   // requested features without using a fixed "setup server" command.
   if (serverTarget && (setupIntent || serverComponents)) return true;
   return setupIntent && serverComponents;
+}
+
+
+export function isServerRulesRequest(prompt: string): boolean {
+  const text = prompt.normalize("NFKC").toLocaleLowerCase()
+    .replace(/[ًٌٍَُِّْـ]/gu, "")
+    .replace(/[أإآ]/gu, "ا")
+    .replace(/\s+/gu, " ")
+    .trim();
+  const rules = /(?:قوانين|قانون|rules?|guidelines|server rules)/iu.test(text);
+  const publish = /(?:ابعت|ابعث|انشر|نزل|حط|اكتب|جهز|اعمل|اعملي|post|send|publish|write|create)/iu.test(text);
+  return rules && publish;
+}
+
+export async function publishServerRules(message: Message): Promise<void> {
+  if (!message.guild || !message.channel.isTextBased() || !("send" in message.channel)) {
+    throw new Error("لازم يكون الطلب داخل قناة نصية في السيرفر.");
+  }
+  const embed = new EmbedBuilder()
+    .setColor(0x5865F2)
+    .setTitle("قوانين السيرفر | Server Rules")
+    .setDescription("وجودك في السيرفر يعني موافقتك على القواعد التالية.\nBy staying in this server, you agree to follow these rules.")
+    .addFields(
+      { name: "1. الاحترام | Respect", value: "احترم الجميع، وممنوع الإهانة أو التنمر أو التحرش.\nTreat everyone respectfully. No harassment, bullying, or insults." },
+      { name: "2. ممنوع السبام | No Spam", value: "ممنوع تكرار الرسائل أو إغراق الشات أو المنشنات المزعجة.\nNo flooding, repeated messages, or disruptive mentions." },
+      { name: "3. المحتوى المناسب | Appropriate Content", value: "ممنوع المحتوى الصادم أو غير القانوني أو غير المناسب لقواعد المنصة.\nNo shocking, illegal, or platform-prohibited content." },
+      { name: "4. الخصوصية | Privacy", value: "ممنوع نشر بياناتك أو بيانات أي شخص الخاصة دون إذن.\nNever share private information without consent." },
+      { name: "5. القنوات الصحيحة | Use the Right Channels", value: "استخدم كل قناة في موضوعها واتبع تعليمات الإدارة.\nKeep messages in the correct channels and follow staff instructions." },
+      { name: "6. ممنوع الاحتيال والروابط الضارة | No Scams", value: "ممنوع النصب أو انتحال الشخصية أو نشر روابط وملفات ضارة.\nNo scams, impersonation, or malicious links/files." },
+      { name: "7. ممنوع استغلال الثغرات | No Exploits", value: "ممنوع استغلال البوتات أو الثغرات أو تعطيل السيرفر.\nDo not exploit bots, vulnerabilities, or disrupt the server." },
+      { name: "8. قرارات الإدارة | Staff Decisions", value: "التزم بتوجيهات الإدارة، ويمكنك الاعتراض بأدب عبر القنوات المخصصة.\nFollow staff directions; appeal respectfully through the proper channels." },
+    )
+    .addFields({
+      name: "العقوبات | Penalties",
+      value: "• مخالفة بسيطة: تنبيه، ثم تحذير عند التكرار.\n• مخالفة متوسطة: تحذير أو كتم مؤقت حسب الحالة.\n• مخالفة شديدة: كتم طويل أو حظر مؤقت.\n• مخالفة خطيرة أو متكررة: حظر نهائي.\n\n• Minor: reminder, then warning if repeated.\n• Moderate: warning or temporary timeout.\n• Severe: longer timeout or temporary ban.\n• Serious or repeated: permanent ban.\n\nتُحدد العقوبة حسب شدة المخالفة وسياقها وتكرارها، ويحق للإدارة تجاوز التدرج عند وجود خطر واضح.\nPenalties depend on severity, context, and repetition. Staff may skip steps when there is a clear risk.",
+    })
+    .setFooter({ text: "Be respectful. Keep the community safe." });
+  await message.channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
 }
 
 function validatePlan(value: ServerPlan): ServerPlan {
