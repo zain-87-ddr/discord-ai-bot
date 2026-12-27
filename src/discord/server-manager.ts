@@ -72,7 +72,8 @@ function validatePlan(value: ServerPlan): ServerPlan {
 function planText(plan: ServerPlan): string {
   const lines = ["**خطة تجهيز السيرفر**", plan.summary, "", "**الرولات:**",
     ...(plan.roles.length ? plan.roles.map((role) => `• ${role.name}`) : ["• مفيش رولات جديدة"]),
-    "", "**القنوات:**"];\n  if (plan.autoRole) lines.push("", `**الرتبة التلقائية للأعضاء الجدد:** ${plan.autoRole}`);
+    "", "**القنوات:**"];
+  if (plan.autoRole) lines.push("", `**الرتبة التلقائية للأعضاء الجدد:** ${plan.autoRole}`);
   for (const category of plan.categories) {
     lines.push(`**${category.name}**`);
     for (const channel of category.channels) {
