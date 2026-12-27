@@ -17,7 +17,7 @@ export function isServerManagementRequest(prompt: string): boolean {
   // Route only explicit infrastructure-creation requests here.
   // Tournament announcements, applications, rules, results and other follow-up tasks
   // must stay in the normal assistant flow instead of generating another server layout.
-  return /(?:اعمل|أنشئ|انشئ|ضيف|اضف|سوّي|جهز|جهّز|create|add|make|set up)\\s*(?:لي\\s*)?(?:(?:رومات|روم|قنوات|قناة|رولات|رول|تصنيفات|كاتيجوري|category|channels?|roles?|categories?)\\b)|(?:جهز|جهّز|نظم|نظّم|اعمل|أنشئ|انشئ)\\s+(?:السيرفر|سيرفر|server)(?:\\s|$)|(?:create|set up)\\s+(?:a\\s+)?(?:discord\\s+)?(?:server|channels?|roles?|categories?)\\b|server\\s+(?:setup|structure)\\b/i.test(text);
+  return /(?:اعمل|أنشئ|انشئ|ضيف|اضف|سوّي|جهز|جهّز|create|add|make|set up)\s*(?:لي\s*)?(?:(?:رومات|روم|قنوات|قناة|رولات|رول|تصنيفات|كاتيجوري|category|channels?|roles?|categories?)\b)|(?:جهز|جهّز|نظم|نظّم|اعمل|أنشئ|انشئ)\s+(?:السيرفر|سيرفر|server)(?:\s|$)|(?:create|set up)\s+(?:a\s+)?(?:discord\s+)?(?:server|channels?|roles?|categories?)\b|server\s+(?:setup|structure)\b/i.test(text);
 }
 
 function validatePlan(value: ServerPlan): ServerPlan {
