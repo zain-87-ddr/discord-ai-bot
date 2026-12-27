@@ -12,18 +12,7 @@ const EDIT_MODEL = "black-forest-labs/flux-3.1-image";
 type CloudflareEnvelope = {
   success?: boolean;
   errors?: Array<{ message?: string }>;
-  answer?: string;
-  caption?: string;
-  response?: string;
-  description?: string;
-  result?: {
-    image?: string;
-    answer?: string;
-    caption?: string;
-    response?: string;
-    description?: string;
-    state?: string;
-  };
+  [key: string]: unknown;
 };
 
 type ImagePayload = {
@@ -201,18 +190,43 @@ async function generateImage(accountId: string, apiToken: string, prompt: string
   return imagePayloadFromBytes(Buffer.from(base64, "base64"));
 }
 
-function visionText(result: CloudflareEnvelope): string {
-  const candidates = [
-    result.result?.answer,
-    result.answer,
-    result.result?.response,
-    result.response,
-    result.result?.caption,
-    result.caption,
-    result.result?.description,
-    result.description,
-  ];
-  return candidates.find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim() ?? "";
+function visionText(value: unknown, depth = 0): string {
+  if (depth > 5 || value === null || value === undefined) return "";
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = visionText(item, depth + 1);
+      if (found) return found;
+    }
+    return "";
+  }
+  if (typeof value !== "object") return "";
+  const record = value as Record<string, unknown>;
+  for (const key of ["answer", "caption", "description", "response", "text", "output", "generated_text"]) {
+    const found = visionText(record[key], depth + 1);
+    if (found) return found;
+  }
+  return "";
+}
+
+function safeResponseShape(value: unknown): string {
+  if (!value || typeof value !== "object") return typeof value;
+  const record = value as Record<string, unknown>;
+  const summary: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(record)) {
+    if (key === "result" && item && typeof item === "object") {
+      const nested = item as Record<string, unknown>;
+      summary.result = Object.fromEntries(Object.entries(nested).map(([nestedKey, nestedValue]) => [
+        nestedKey,
+        typeof nestedValue === "string" ? `string(${nestedValue.length})` : nestedValue === null ? "null" : typeof nestedValue,
+      ]));
+    } else if (key === "errors") {
+      summary.errors = item;
+    } else {
+      summary[key] = typeof item === "string" ? `string(${item.length})` : item === null ? "null" : typeof item;
+    }
+  }
+  return JSON.stringify(summary).slice(0, 900);
 }
 
 async function understandImage(accountId: string, apiToken: string, image: ImagePayload, question: string): Promise<string> {
@@ -224,6 +238,7 @@ async function understandImage(accountId: string, apiToken: string, image: Image
     reasoning: false,
     max_tokens: 900,
     temperature: 0.2,
+    stream: false,
   });
   const answer = visionText(result);
   if (answer) return answer;
@@ -236,14 +251,14 @@ async function understandImage(accountId: string, apiToken: string, image: Image
     caption_length: "normal",
     max_tokens: 512,
     reasoning: false,
+    stream: false,
   });
   const description = visionText(caption);
   if (description) return description;
 
-  const resultKeys = Object.keys(result.result ?? {}).join(", ") || "none";
-  const captionKeys = Object.keys(caption.result ?? {}).join(", ") || "none";
-  console.error("Moondream returned no text. Query result keys:", resultKeys, "caption result keys:", captionKeys);
-  throw new Error("نموذج فهم الصور لم يرجع وصفًا. راجع سجل Cloudflare لمعرفة حقول الاستجابة.");
+  console.error("Moondream returned no text. Query response shape:", safeResponseShape(result));
+  console.error("Moondream caption response shape:", safeResponseShape(caption));
+  throw new Error("Moondream returned no text. Query: " + safeResponseShape(result) + " | Caption: " + safeResponseShape(caption));
 }
 
 async function editImage(
