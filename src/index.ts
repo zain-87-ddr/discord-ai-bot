@@ -1,41 +1,28 @@
 import "dotenv/config";
-import {
-  Client,
-  Events,
-  GatewayIntentBits,
-  MessageFlags,
-  REST,
-  Routes,
-} from "discord.js";
+import { Client, Events, GatewayIntentBits, MessageFlags, REST, Routes } from "discord.js";
 import { handleRoleSetupInteraction, roleSetupCommands } from "./commands/role-setup.js";
 import { handlePingInteraction, pingCommand } from "./commands/ping.js";
 import { getConversationRequest } from "./discord/message-intake.js";
 import { ConversationRequestGuard } from "./discord/conversation-request-guard.js";
+import { handleConversationRequest } from "./ai/conversation-service.js";
+import { ConversationContextStore } from "./ai/conversation-context.js";
+import { createCloudflareAIProvider } from "./ai/cloudflare-provider.js";
 import { RoleConfigStore } from "./storage/role-config-store.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
 const clientId = process.env.DISCORD_CLIENT_ID?.trim();
 const guildId = process.env.DISCORD_GUILD_ID?.trim();
-
-if (!token) {
-  throw new Error(
-    "DISCORD_TOKEN is missing. Add it to your hosting environment.",
-  );
-}
+if (!token) throw new Error("DISCORD_TOKEN is missing. Add it to your hosting environment.");
 
 const roleConfigStore = new RoleConfigStore();
 const conversationRequestGuard = new ConversationRequestGuard();
+const conversationContextStore = new ConversationContextStore();
+const aiProvider = createCloudflareAIProvider();
 
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-  ],
-});
-
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
 client.once(Events.ClientReady, (readyClient) => {
   console.info(`Logged in as ${readyClient.user.tag}`);
+  console.info(aiProvider ? "Cloudflare AI provider configured." : "AI disabled: Cloudflare AI credentials are not configured.");
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
@@ -44,64 +31,35 @@ client.on(Events.InteractionCreate, async (interaction) => {
     await handleRoleSetupInteraction(interaction, roleConfigStore);
   } catch (error) {
     console.error("Failed to process interaction:", error);
-
     if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
-      await interaction.reply({
-        content: "حصل خطأ أثناء تنفيذ الأمر. حاول مرة تانية.",
-        flags: MessageFlags.Ephemeral,
-      }).catch((replyError: unknown) => {
-        console.error("Failed to send interaction error response:", replyError);
-      });
+      await interaction.reply({ content: "حصل خطأ أثناء تنفيذ الأمر. حاول مرة تانية.", flags: MessageFlags.Ephemeral }).catch((replyError: unknown) => console.error("Failed to send interaction error response:", replyError));
     }
   }
 });
 
 client.on(Events.MessageCreate, async (message) => {
   const botUser = client.user;
-
-  if (!botUser) {
-    return;
-  }
-
+  if (!botUser) return;
   try {
     const request = await getConversationRequest(message, botUser.id);
-
-    if (!request) {
-      return;
-    }
-
-    const guardResult = conversationRequestGuard.check(
-      message.author.id,
-      request.prompt,
-    );
-
+    if (!request) return;
+    const guardResult = conversationRequestGuard.check(message.author.id, request.prompt);
     if (!guardResult.allowed) {
-      if (guardResult.reason === "too_long") {
-        await message.reply({
-          content: "الرسالة طويلة جدًا. اختصرها وحاول تاني.",
-          allowedMentions: { repliedUser: false },
-        });
-      }
+      if (guardResult.reason === "too_long") await message.reply({ content: "الرسالة طويلة جدًا. اختصرها وحاول تاني.", allowedMentions: { repliedUser: false } });
       return;
     }
-
-    // AI replies remain disabled until a provider is selected and approved.
-    console.info("AI conversation request received:", {
-      guildId: message.guildId,
-      channelId: message.channelId,
-      userId: message.author.id,
-      destination: request.destination,
-      isReply: request.repliedToBotMessage !== null,
-    });
+    if (!aiProvider) {
+      await message.reply({ content: "الـAI لسه مش متوصل. إعدادات الخدمة مش مكتملة.", allowedMentions: { repliedUser: false } });
+      return;
+    }
+    await handleConversationRequest(request, { provider: aiProvider, contextStore: conversationContextStore });
   } catch (error) {
     console.error("Failed to process incoming message:", error);
+    await message.reply({ content: "حصل خطأ وأنا بحاول أجهز الرد. جرّب تاني بعد شوية.", allowedMentions: { repliedUser: false } }).catch((replyError: unknown) => console.error("Failed to send AI error notice:", replyError));
   }
 });
 
-client.on(Events.Error, (error) => {
-  console.error("Discord client error:", error);
-});
-
+client.on(Events.Error, (error) => console.error("Discord client error:", error));
 let isShuttingDown = false;
 const shutdown = (signal: string): void => {
   if (isShuttingDown) return;
@@ -110,24 +68,18 @@ const shutdown = (signal: string): void => {
   client.destroy();
   roleConfigStore.close();
 };
-
 process.once("SIGINT", () => shutdown("SIGINT"));
 process.once("SIGTERM", () => shutdown("SIGTERM"));
 
 if (clientId) {
   const rest = new REST({ version: "10" }).setToken(token);
   const commandBody = [...roleSetupCommands, pingCommand].map((command) => command.toJSON());
-
   try {
     if (guildId) {
-      await rest.put(Routes.applicationGuildCommands(clientId, guildId), {
-        body: commandBody,
-      });
+      await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commandBody });
       console.info(`Registered ${commandBody.length} guild slash commands for ${guildId}.`);
     } else {
-      await rest.put(Routes.applicationCommands(clientId), {
-        body: commandBody,
-      });
+      await rest.put(Routes.applicationCommands(clientId), { body: commandBody });
       console.info(`Registered ${commandBody.length} global slash commands.`);
     }
   } catch (error) {
@@ -136,7 +88,6 @@ if (clientId) {
 } else {
   console.warn("DISCORD_CLIENT_ID is missing; slash commands were not registered.");
 }
-
 try {
   await client.login(token);
 } catch (error) {
