@@ -244,8 +244,8 @@ export async function handleTournamentTextRequest(message: Message, store: Tourn
   if (!message.guild || message.author.bot) return false;
   const text = message.content.trim().toLowerCase();
   const asksForRegistrationPost =
-    /(?:اعمل|اعملّي|انشئ|أنشئ|جهز|جهّز|انشر|اعرض|حط|ابعت|create|make|post|publish)\\s*(?:لي\\s*)?(?:رسالة|مسج|ماسيج|message|بوست|منشور)?\\s*(?:تقديم|التقديم|تسجيل|التسجيل|application|registration)\\s*(?:ل|بتاع|الخاصة)?\\s*(?:البطولة|بطولة)?/.test(text) ||
-    /(?:رسالة|مسج|ماسيج|message)\\s*(?:تقديم|تسجيل)\\s*(?:بطولة|البطولة)/.test(text);
+    /(?:اعمل|اعملّي|انشئ|أنشئ|جهز|جهّز|انشر|اعرض|حط|ابعت|create|make|post|publish)\s*(?:لي\s*)?(?:رسالة|مسج|ماسيج|message|بوست|منشور)?\s*(?:تقديم|التقديم|تسجيل|التسجيل|application|registration)\s*(?:ل|بتاع|الخاصة)?\s*(?:البطولة|بطولة)?/.test(text) ||
+    /(?:رسالة|مسج|ماسيج|message)\s*(?:تقديم|تسجيل)\s*(?:بطولة|البطولة)/.test(text);
   if (!asksForRegistrationPost) return false;
   if (!message.member?.permissions.has(PermissionFlagsBits.Administrator)) {
     await message.reply({ content: "نشر رسالة تقديم البطولة متاح لمديري السيرفر فقط.", allowedMentions: { repliedUser: false } });
