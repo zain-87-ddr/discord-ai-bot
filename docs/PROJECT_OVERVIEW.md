@@ -51,3 +51,9 @@ Separate the Discord interface, role-based authorization, AI conversation/resear
 - Image-generation provider.
 - Database and hosting provider.
 - Whether and how this bot should integrate with the existing server-management bot.
+
+## AI provider decision
+- Gemini Developer API is not selected. Its Additional Terms require API users to be at least 18 and prohibit using the API as part of an application directed to or likely to be accessed by people under 18. This public Discord bot may be accessed by minors, so Gemini is not an appropriate provider for this project.
+- Do not create or request a Gemini API key for this project.
+- Keep the AI provider undecided until an adult responsible for the project has reviewed a provider's current age, audience, privacy, and free-tier terms.
+- Continue provider-independent development where possible. Do not connect a model or transmit member messages to an external AI service until a compliant provider is confirmed.
