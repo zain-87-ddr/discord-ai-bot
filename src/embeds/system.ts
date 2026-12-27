@@ -266,7 +266,7 @@ function installChannelSendPolicy(
       convertToComponentsV2(
         payload,
         this.guildId ?? this.guild?.id,
-        false,
+        true,
       ),
       ...args,
     );
