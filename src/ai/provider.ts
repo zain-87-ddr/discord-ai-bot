@@ -25,7 +25,7 @@ export type ServerPlan = {
 };
 
 export type AIActionPlan = {
-  action: "none" | "lock_channel" | "unlock_channel" | "nickname" | "warn" | "unwarn" | "timeout" | "untimeout" | "ban" | "give_role" | "remove_role" | "rename_channel" | "create_channel" | "create_role" | "say";
+  action: "none" | "lock_channel" | "unlock_channel" | "nickname" | "warn" | "unwarn" | "timeout" | "untimeout" | "ban" | "give_role" | "remove_role" | "rename_channel" | "create_channel" | "create_role" | "say" | "create_category" | "set_channel_topic" | "set_auto_role";
   target?: string;
   channel?: string;
   role?: string;
@@ -33,6 +33,8 @@ export type AIActionPlan = {
   reason?: string;
   minutes?: number;
   channel_type?: "text" | "voice";
+  category?: string;
+  topic?: string;
   reply?: string;
 };
 
