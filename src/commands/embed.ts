@@ -1289,6 +1289,7 @@ export async function handleEmbedInteraction(
             messageId: draft.targetMessageId,
             template: draft.template,
             style: structuredClone(draft.style),
+            variables: structuredClone(draft.variables ?? {}),
           });
         } catch (error) {
           console.error("Embed Studio could not update the selected message:", error);
