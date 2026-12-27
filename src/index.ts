@@ -14,7 +14,7 @@ import { ConversationContextStore } from "./ai/conversation-context.js";
 import { createCloudflareAIProvider } from "./ai/cloudflare-provider.js";
 import { RoleConfigStore } from "./storage/role-config-store.js";
 import { resolveAdminTier } from "./permissions/role-access.js";
-import { createServerPlanPreview, handleServerPlanInteraction, isServerManagementRequest } from "./discord/server-manager.js";
+import { createServerPlanPreview, handleServerPlanInteraction, isServerManagementRequest, isServerRulesRequest, publishServerRules } from "./discord/server-manager.js";
 import { createTournamentArchivePreview, handleTournamentArchiveInteraction, isTournamentArchiveRequest } from "./discord/tournament-archive.js";
 import { createTournamentDeletePreview, handleTournamentDeleteInteraction, isTournamentDeleteRequest } from "./discord/tournament-delete.js";
 import { installEmbedPolicy } from "./embeds/system.js";
@@ -216,6 +216,20 @@ client.on(Events.MessageCreate, async (message) => {
     }
     if (!aiProvider) {
       await message.reply({ content: "الـAI لسه مش متوصل. إعدادات الخدمة مش مكتملة.", allowedMentions: { repliedUser: false } });
+      return;
+    }
+    if (isServerRulesRequest(request.prompt)) {
+      if (!message.member || resolveAdminTier(message.member, roleConfigStore) !== "upper") {
+        await message.reply({ content: "نشر قوانين السيرفر الرسمية متاح للإدارة العليا فقط.", allowedMentions: { repliedUser: false } });
+        return;
+      }
+      const botMember = message.guild?.members.me;
+      if (!botMember?.permissionsIn(message.channel).has(PermissionFlagsBits.SendMessages) ||
+          !botMember?.permissionsIn(message.channel).has(PermissionFlagsBits.EmbedLinks)) {
+        await message.reply({ content: "البوت محتاج صلاحية Send Messages وEmbed Links في القناة دي.", allowedMentions: { repliedUser: false } });
+        return;
+      }
+      await publishServerRules(message);
       return;
     }
     if (isServerManagementRequest(request.prompt)) {
