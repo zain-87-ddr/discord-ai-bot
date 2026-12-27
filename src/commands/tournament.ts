@@ -44,7 +44,7 @@ function applicationModal(guildId: string): ModalBuilder {
   return modal;
 }
 
-function registrationMessage(config: TournamentConfig, stats: {pending:number;accepted:number;rejected:number}): {components: ContainerBuilder[]; flags: MessageFlags} {
+function registrationMessage(config: TournamentConfig, stats: {pending:number;accepted:number;rejected:number}): {components: ContainerBuilder[]; flags: MessageFlags.IsComponentsV2} {
   const container = new ContainerBuilder()
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(`# 🏆 ${config.title}\n${config.description}`)
