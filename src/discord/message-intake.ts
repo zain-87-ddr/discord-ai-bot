@@ -41,13 +41,19 @@ export async function getConversationRequest(
     .replace(/\s+dm\s*$/i, "")
     .trim();
 
-  if (!prompt) {
+  const hasImageAttachment = [...message.attachments.values()].some((attachment) => {
+    const contentType = attachment.contentType?.toLowerCase() ?? "";
+    const name = attachment.name?.toLowerCase() ?? "";
+    return contentType.startsWith("image/") || /\\.(png|jpe?g|webp|gif|avif)$/u.test(name);
+  });
+
+  if (!prompt && !hasImageAttachment) {
     return null;
   }
 
   return {
     sourceMessage: message,
-    prompt,
+    prompt: prompt || "Describe the attached image and answer based on what is visible.",
     destination: requestsDm ? "dm" : "channel",
     repliedToBotMessage,
   };
