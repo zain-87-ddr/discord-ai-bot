@@ -216,8 +216,30 @@ export async function handleAIActionRequest(message, provider, prompt, roleConfi
         const roleName = typeof plan.role === "string" ? plan.role.trim() : "";
         if (!roleName || roleName.length > 100) throw new Error("اكتب اسم الرتبة الجديدة (من 1 إلى 100 حرف).");
         if (/^(?:everyone|@everyone)$/iu.test(roleName)) throw new Error("لا يمكن إنشاء أو تعديل رتبة everyone.");
-        const created = await message.guild.roles.create({ name: roleName, reason });
+        const created = await message.guild.roles.create({ name: roleName, permissions: [], mentionable: false, reason });
         await message.reply({ content: `تم إنشاء الرتبة **${created.name}** بدون أي صلاحيات إضافية.`, allowedMentions: { repliedUser: false } });
+        return true;
+      }
+      case "edit_role": {
+        requirePermission(message, PermissionFlagsBits.ManageRoles);
+        const role = resolveRole(message, plan.role);
+        if (!role || role.id === message.guild.id || role.managed) throw new Error("مش قادر أحدد رول قابل للتعديل.");
+        const bot = message.guild.members.me;
+        if (!bot || role.position >= bot.roles.highest.position || role.position >= message.member.roles.highest.position) throw new Error("ترتيب الرتب لا يسمح بتعديل الرول ده.");
+        const changes = {};
+        if (typeof plan.value === "string" && plan.value.trim()) {
+          if (plan.value.trim().length > 100) throw new Error("اسم الرول لازم يكون 100 حرف أو أقل.");
+          changes.name = plan.value.trim();
+        }
+        if (typeof plan.color === "string") {
+          if (!/^#[0-9a-f]{6}$/iu.test(plan.color)) throw new Error("لون الرول لازم يكون بصيغة #RRGGBB.");
+          changes.color = Number.parseInt(plan.color.slice(1), 16);
+        }
+        if (typeof plan.hoist === "boolean") changes.hoist = plan.hoist;
+        if (typeof plan.mentionable === "boolean") changes.mentionable = plan.mentionable;
+        if (!Object.keys(changes).length) throw new Error("حدد التعديل المطلوب: الاسم أو اللون أو الظهور أو إمكانية المنشن.");
+        const updated = await role.edit({ ...changes, reason });
+        await message.reply({ content: "تم تعديل الرول **" + updated.name + "**. لم يتم تغيير صلاحياته.", allowedMentions: { repliedUser: false } });
         return true;
       }
       case "create_category": {
@@ -251,7 +273,7 @@ export async function handleAIActionRequest(message, provider, prompt, roleConfi
         if (!bot?.permissions.has(PermissionFlagsBits.ManageRoles) || role.managed || role.id === message.guild.id || role.position >= bot.roles.highest.position) {
           throw new Error("البوت لا يستطيع تعيين هذا الرول. تأكد أن رتبة البوت أعلى منه وأن لديه Manage Roles.");
         }
-        setAutoRole(message.guild, role);
+        await setAutoRole(message.guild, role);
         await message.reply({ content: "تم تعيين **" + role.name + "** كرتبة تلقائية للأعضاء الجدد دون إضافة صلاحيات.", allowedMentions: { repliedUser: false } });
         return true;
       }
@@ -259,7 +281,9 @@ export async function handleAIActionRequest(message, provider, prompt, roleConfi
         requirePermission(message, PermissionFlagsBits.ManageChannels);
         if (!plan.value?.trim()) throw new Error("اكتب اسم القناة المطلوبة.");
         const type = plan.channel_type === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
-        const created = await message.guild.channels.create({ name: plan.value.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 100), type, reason });
+        const parent = typeof plan.category === "string" && plan.category.trim() ? message.guild.channels.cache.find(item => item.type === ChannelType.GuildCategory && normalize(item.name) === normalize(plan.category)) : null;
+        if (plan.category && !parent) throw new Error("مش قادر أحدد التصنيف المطلوب للقناة.");
+        const created = await message.guild.channels.create({ name: plan.value.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 100), type, ...(parent ? { parent: parent.id } : {}), ...(typeof plan.topic === "string" && type === ChannelType.GuildText ? { topic: plan.topic.slice(0, 1024) } : {}), reason });
         await message.reply({ content: `تم إنشاء القناة ${created}.`, allowedMentions: { repliedUser: false } });
         return true;
       }
