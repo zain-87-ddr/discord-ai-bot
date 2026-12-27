@@ -25,7 +25,7 @@ export type ServerPlan = {
 };
 
 export type AIActionPlan = {
-  action: "none" | "lock_channel" | "unlock_channel" | "nickname" | "warn" | "unwarn" | "timeout" | "untimeout" | "ban" | "give_role" | "remove_role" | "rename_channel" | "create_channel" | "say";
+  action: "none" | "lock_channel" | "unlock_channel" | "nickname" | "warn" | "unwarn" | "timeout" | "untimeout" | "ban" | "give_role" | "remove_role" | "rename_channel" | "create_channel" | "create_role" | "say";
   target?: string;
   channel?: string;
   role?: string;
