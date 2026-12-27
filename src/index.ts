@@ -7,8 +7,8 @@ import {
   REST,
   Routes,
 } from "discord.js";
-import { roleSetupCommands } from "./commands/role-setup.js";
-import { handleRoleSetupInteraction } from "./commands/role-setup.js";
+import { handleRoleSetupInteraction, roleSetupCommands } from "./commands/role-setup.js";
+import { handlePingInteraction, pingCommand } from "./commands/ping.js";
 import { getConversationRequest } from "./discord/message-intake.js";
 import { RoleConfigStore } from "./storage/role-config-store.js";
 
@@ -98,7 +98,7 @@ process.once("SIGTERM", () => shutdown("SIGTERM"));
 
 if (clientId) {
   const rest = new REST({ version: "10" }).setToken(token);
-  const commandBody = roleSetupCommands.map((command) => command.toJSON());
+  const commandBody = [...roleSetupCommands, pingCommand].map((command) => command.toJSON());
 
   try {
     if (guildId) {
