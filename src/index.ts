@@ -1,5 +1,6 @@
 // @ts-nocheck
 import "dotenv/config";
+import { startDashboardApi } from "./dashboard-api.js";
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits, REST, Routes } from "discord.js";
 import { handleRoleSetupInteraction, roleSetupCommands } from "./commands/role-setup.js";
 import { handlePingInteraction, pingCommand } from "./commands/ping.js";
@@ -68,6 +69,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 // The bot registers separate message handlers for its independent feature modules.
 // Keep a finite listener limit above the current intentional count to avoid a false-positive warning.
 client.setMaxListeners(20);
+startDashboardApi(client);
 installEmbedPolicy(client);
 registerTicketPanelFlow(client);
 registerWarningSystem(client);
