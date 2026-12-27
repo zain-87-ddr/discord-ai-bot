@@ -8,8 +8,61 @@ import {
   LayoutDashboard, LogOut, Menu, MessageSquare, MessageSquareText, Plus,
   RefreshCw, Search, Settings2, Shield, ShieldCheck, Sparkles, Ticket,
   Users, WandSparkles, X, Zap, ChartNoAxesCombined, SlidersHorizontal,
-  Server, LockKeyhole, Palette, ScrollText, UserRound, Gauge, Hash
+  Server, LockKeyhole, Palette, ScrollText, UserRound, Gauge, Hash, Languages
 } from "lucide-react";
+
+
+type Language = "en" | "ar";
+const translations: Record<string, string> = {
+"WORKSPACE":"مساحة العمل","MANAGEMENT":"الإدارة","INSIGHTS":"الإحصائيات","TOOLS":"الأدوات","SYSTEM":"النظام",
+"Overview":"نظرة عامة","AI Manager":"مدير الذكاء الاصطناعي","Moderation":"الإشراف","Welcome & Members":"الترحيب والأعضاء","Tickets & Support":"التذاكر والدعم","Automations":"الأتمتة","Analytics":"التحليلات","Embed Studio":"استوديو الرسائل","Bot settings":"إعدادات البوت","Audit logs":"سجل النشاط",
+"ACTIVE WORKSPACE":"مساحة العمل النشطة","Select a server":"اختر سيرفرًا","Server workspace":"مساحة السيرفر","No server selected":"لم يتم اختيار سيرفر","Connect Discord to load servers.":"اربط ديسكورد لعرض السيرفرات.",
+"Need a hand?":"هل تحتاج مساعدة؟","Explore setup guides and project updates.":"اكتشف أدلة الإعداد وآخر تحديثات المشروع.","Documentation":"التوثيق","EARLY ACCESS":"نسخة مبكرة",
+"Workspace":"مساحة العمل","DISCORD CONNECTED":"ديسكورد متصل","NOT CONNECTED":"غير متصل","Refresh":"تحديث","Account":"الحساب","Guest":"زائر","Not connected":"غير متصل","Account & preferences":"الحساب والتفضيلات","Dashboard settings":"إعدادات لوحة التحكم","Sign out":"تسجيل الخروج","Connect Discord":"ربط ديسكورد",
+"Everything under control.":"كل شيء تحت السيطرة.","Your Discord communities, AI tools and server operations in one workspace.":"مجتمعات ديسكورد وأدوات الذكاء الاصطناعي وإدارة السيرفرات في مكان واحد.",
+"MANAGEABLE SERVERS":"السيرفرات القابلة للإدارة","ACCOUNT STATUS":"حالة الحساب","BOT CONNECTION":"اتصال البوت","ACTIVE MODULES":"الأقسام المتاحة","Discord permissions verified":"تم التحقق من صلاحيات ديسكورد","Connected":"متصل","Offline":"غير متصل","Connect Discord to continue":"اربط ديسكورد للمتابعة","Not linked":"غير مرتبط","Bot API connection pending":"في انتظار ربط واجهة البوت","Dashboard modules available":"أقسام لوحة التحكم متاحة",
+"Your Discord servers":"سيرفرات ديسكورد الخاصة بك","Choose a community to manage.":"اختر مجتمعًا لإدارته.","LOADING":"جارٍ التحميل","SERVERS":"سيرفرات","Loading Discord workspace…":"جارٍ تحميل مساحة ديسكورد…","Server owner":"مالك السيرفر","Manage Server permission":"صلاحية إدارة السيرفر","No manageable servers found":"لم يتم العثور على سيرفرات قابلة للإدارة","Your account has no servers with management permissions.":"حسابك لا يملك سيرفرات بصلاحيات الإدارة.","Sign in to load the servers you own or manage.":"سجّل الدخول لعرض السيرفرات التي تملكها أو تديرها.",
+"Quick access":"وصول سريع","Jump into a management module.":"انتقل مباشرة إلى أحد أقسام الإدارة.","System status":"حالة النظام","Current dashboard connection.":"حالة اتصال لوحة التحكم حاليًا.","Discord OAuth":"تسجيل دخول ديسكورد","Bot API":"واجهة البوت","Live analytics":"الإحصائيات المباشرة","Awaiting integration":"في انتظار الربط","One workspace. Full control.":"مساحة واحدة. تحكم كامل.","Choose a server, then configure the tools from the sidebar.":"اختر سيرفرًا ثم اضبط الأدوات من القائمة الجانبية.","Explore AI Manager":"استكشف مدير الذكاء الاصطناعي",
+"INTELLIGENCE":"الذكاء الاصطناعي","Control how your assistant understands requests and responds in your community.":"تحكم في طريقة فهم المساعد للطلبات وردوده داخل مجتمعك.","Assistant behavior":"سلوك المساعد","Core response preferences.":"التفضيلات الأساسية للردود.","AI assistant enabled":"تفعيل مساعد الذكاء الاصطناعي","Allow members to talk with the assistant.":"السماح للأعضاء بالتحدث مع المساعد.","Understand Arabic and English":"فهم العربية والإنجليزية","Detect the language and respond naturally.":"اكتشاف اللغة والرد بشكل طبيعي.","Use server context":"استخدام سياق السيرفر","Consider channel and server context when replying.":"مراعاة القنوات وسياق السيرفر عند الرد.","Mention users in replies":"منشن الأعضاء في الردود","Allow the assistant to mention members when relevant.":"السماح للمساعد بمنشن الأعضاء عند الحاجة.","Response configuration":"إعدادات الرد","Choose the assistant's default style.":"اختر أسلوب المساعد الافتراضي.","Default response language":"لغة الرد الافتراضية","Automatic detection":"اكتشاف تلقائي","Arabic":"العربية","English":"الإنجليزية","Response style":"أسلوب الرد","Balanced and helpful":"متوازن ومفيد","Concise":"مختصر","Detailed":"مفصل","Formal":"رسمي","Creativity":"مستوى الإبداع","Balanced":"متوازن","Precise":"دقيق","Creative":"إبداعي","Save preferences":"حفظ التفضيلات","AI capabilities":"قدرات الذكاء الاصطناعي","Feature availability in the bot.":"الميزات المتاحة في البوت.","Natural language commands":"أوامر باللغة الطبيعية","Interpret admin requests in plain language":"فهم طلبات الإدارة باللغة العادية","Image generation":"توليد الصور","Create and edit images from prompts":"إنشاء الصور وتعديلها من خلال الأوصاف","Image understanding":"فهم الصور","Ask questions about uploaded images":"طرح أسئلة حول الصور المرفوعة","Code assistance":"المساعدة البرمجية","Generate and explain code snippets":"إنشاء أجزاء برمجية وشرحها","BOT FEATURE":"ميزة في البوت",
+"SERVER SAFETY":"حماية السيرفر","Configure moderation defaults and automated protection.":"اضبط إعدادات الإشراف والحماية التلقائية.","Moderation tools":"أدوات الإشراف","Enable the protections your server needs.":"فعّل وسائل الحماية التي يحتاجها سيرفرك.","Warnings system":"نظام التحذيرات","Track warnings and apply configured thresholds.":"تتبع التحذيرات وتطبيق العقوبات المحددة.","Anti-spam protection":"الحماية من السبام","Detect repeated or disruptive messages.":"اكتشاف الرسائل المتكررة أو المزعجة.","Anti-raid protection":"الحماية من الهجمات","Watch for unusual member joins.":"مراقبة الانضمامات غير المعتادة.","Link filtering":"تصفية الروابط","Review suspicious links and invites.":"مراجعة الروابط والدعوات المشبوهة.","Warning policy":"سياسة التحذيرات","Current policy values from the bot configuration.":"القيم الحالية لسياسة البوت.","3 warnings":"3 تحذيرات","6 warnings":"6 تحذيرات","9 warnings":"9 تحذيرات","30-minute timeout":"تايم أوت لمدة 30 دقيقة","Automatic ban":"حظر تلقائي","Warning policy is cumulative. These values are informational until connected to the bot settings API.":"التحذيرات تراكمية. هذه المعلومات للعرض فقط حتى يتم ربط إعدادات البوت.","Action defaults":"الإعدادات الافتراضية للإجراءات","Choose where moderation records should be sent.":"اختر مكان إرسال سجلات الإشراف.","Moderation log channel":"روم سجلات الإشراف","Select a channel":"اختر رومًا","#mod-logs":"#سجلات-الإشراف","#audit-logs":"#سجل-النشاط","Default timeout":"مدة التايم أوت الافتراضية","10 minutes":"10 دقائق","30 minutes":"30 دقيقة","1 hour":"ساعة","1 day":"يوم","DM notice to affected member":"إشعار خاص للعضو المعاقب","Enabled":"مفعّل","Disabled":"معطّل","Save moderation settings":"حفظ إعدادات الإشراف",
+"COMMUNITY":"المجتمع","Build a consistent first impression for every new member.":"اصنع انطباعًا أوليًا جيدًا لكل عضو جديد.","Welcome message":"رسالة الترحيب","Customize the message new members receive.":"خصص الرسالة التي يستقبلها الأعضاء الجدد.","Welcome system enabled":"تفعيل نظام الترحيب","Welcome channel":"روم الترحيب","#welcome":"#الترحيب","Rules channel":"روم القوانين","#rules":"#القوانين","#server-guide":"#دليل-السيرفر","Welcome message template":"قالب رسالة الترحيب","Available variables:":"المتغيرات المتاحة:","Save welcome settings":"حفظ إعدادات الترحيب","Member experience":"تجربة الأعضاء","Optional onboarding features.":"ميزات اختيارية للأعضاء.","Send welcome DM":"إرسال ترحيب في الخاص","Send a private welcome message to new members.":"إرسال رسالة ترحيب خاصة للأعضاء الجدد.","Auto assign member role":"إضافة رتبة تلقائيًا","Give new members a default role.":"منح الأعضاء الجدد رتبة افتراضية.","Default member role":"رتبة العضو الافتراضية","@Member":"@عضو","@New Member":"@عضو جديد","Select a role":"اختر رتبة","Show member count in welcome":"عرض عدد الأعضاء في الترحيب","Include the current member count.":"إضافة عدد الأعضاء الحالي.",
+"SUPPORT SYSTEM":"نظام الدعم","Organize member requests with a structured support flow.":"نظّم طلبات الأعضاء من خلال نظام دعم واضح.","Ticket panel":"لوحة التذاكر","Configure the entry point for support.":"اضبط نقطة بدء طلب الدعم.","Ticket system enabled":"تفعيل نظام التذاكر","Panel title":"عنوان اللوحة","Panel description":"وصف اللوحة","Tell members how your support works…":"اشرح للأعضاء طريقة عمل الدعم…","Panel channel":"روم لوحة التذاكر","#support":"#الدعم","#help-desk":"#مكتب-المساعدة","Save ticket panel":"حفظ لوحة التذاكر","Ticket workflow":"مسار التذكرة","Set defaults for ticket handling.":"حدد الإعدادات الافتراضية للتذاكر.","Ticket category":"تصنيف التذكرة","Select a category":"اختر تصنيفًا","Support":"الدعم","Member requests":"طلبات الأعضاء","Support team role":"رتبة فريق الدعم","Select a role":"اختر رتبة","@Support":"@الدعم","@Moderator":"@مشرف","Notify support team":"إشعار فريق الدعم","Close ticket with transcript":"إغلاق التذكرة مع نسخة المحادثة","Prepare a transcript when a ticket closes.":"إنشاء نسخة من المحادثة عند إغلاق التذكرة.","Ticket overview":"نظرة عامة على التذاكر","Live ticket data appears after bot API integration.":"ستظهر بيانات التذاكر بعد ربط واجهة البوت.","No live ticket data yet":"لا توجد بيانات مباشرة حتى الآن","The dashboard is waiting for the bot's ticket API.":"لوحة التحكم في انتظار واجهة التذاكر الخاصة بالبوت.",
+"WORKFLOWS":"سير العمل","Set up repeatable server workflows and background actions.":"أنشئ إجراءات تلقائية متكررة داخل السيرفر.","Available automations":"الأتمتة المتاحة","Enable workflows for your server.":"فعّل عمليات سير العمل في سيرفرك.","Automatic role assignment":"إضافة رتبة تلقائيًا","Assign a role when a member joins.":"إضافة رتبة عند انضمام عضو.","Scheduled announcements":"إعلانات مجدولة","Publish prepared announcements on a schedule.":"نشر الإعلانات المُعدة في مواعيد محددة.","Inactive member reminders":"تذكير الأعضاء غير النشطين","Remind members about community updates.":"تذكير الأعضاء بتحديثات المجتمع.","Automatic message cleanup":"تنظيف الرسائل تلقائيًا","Clean up configured temporary messages.":"حذف الرسائل المؤقتة المحددة.","Create automation":"إنشاء أتمتة","Automation builder preview.":"معاينة منشئ الأتمتة.","When this happens":"عند حدوث هذا","A member joins":"عند انضمام عضو","A message is sent":"عند إرسال رسالة","A scheduled time arrives":"عند حلول موعد مجدول","Then do this":"نفّذ بعد ذلك","Assign a role":"إضافة رتبة","Send a message":"إرسال رسالة","Notify moderators":"إشعار المشرفين","Automation name":"اسم الأتمتة","e.g. New member onboarding":"مثال: إعداد العضو الجديد","Create workflow":"إنشاء سير عمل",
+"INSIGHTS":"الإحصائيات","Understand server activity and community growth.":"تابع نشاط السيرفر ونمو المجتمع.","MEMBER GROWTH":"نمو الأعضاء","MESSAGES":"الرسائل","TICKETS OPENED":"التذاكر المفتوحة","MODERATION ACTIONS":"إجراءات الإشراف","Waiting for live bot data":"في انتظار بيانات البوت المباشرة","Activity overview":"نظرة عامة على النشاط","Charts will populate when the bot analytics endpoint is connected.":"ستظهر الرسوم البيانية بعد ربط واجهة تحليلات البوت.","Last 14 days":"آخر 14 يومًا","NO DATA CONNECTED":"لا توجد بيانات متصلة",
+"MESSAGE DESIGN":"تصميم الرسائل","Design clean Discord embeds with a live preview.":"صمم رسائل Discord مع معاينة مباشرة.","Embed editor":"محرر الرسائل","Edit the content and appearance.":"عدّل المحتوى والمظهر.","Embed title":"عنوان الرسالة","Announcement title":"عنوان الإعلان","Description":"الوصف","Write your message…":"اكتب رسالتك…","Footer text":"نص التذييل","Server name":"اسم السيرفر","Accent color":"اللون المميز","Image URL":"رابط الصورة","Save embed draft":"حفظ مسودة الرسالة","Live preview":"معاينة مباشرة","Approximate Discord embed appearance.":"معاينة تقريبية لشكل الرسالة في ديسكورد","Today at 12:00 PM":"اليوم الساعة 12:00 ظهرًا","Your embed description will appear here. Keep it clear and easy to read.":"سيظهر وصف رسالتك هنا. اجعله واضحًا وسهل القراءة.","Just now":"الآن",
+"CONFIGURATION":"الإعدادات","Manage the dashboard's bot connection and server defaults.":"أدر اتصال البوت وإعدادات السيرفر الافتراضية.","Bot connection":"اتصال البوت","Connection status and identity.":"حالة الاتصال والهوية.","Discord AI Bot":"بوت ديسكورد الذكي","Bot API is not connected to this dashboard yet.":"لم يتم ربط واجهة البوت بلوحة التحكم بعد.","NOT LINKED":"غير مرتبط","Bot API endpoint":"عنوان واجهة البوت","https://your-bot-api.example.com":"https://عنوان-واجهة-البوت","Save connection details":"حفظ بيانات الاتصال","Dashboard preferences":"تفضيلات لوحة التحكم","Personal interface settings.":"إعدادات الواجهة الشخصية.","Compact layout":"واجهة مضغوطة","Use denser spacing in management views.":"استخدم مسافات أقل في صفحات الإدارة.","Show confirmation before risky actions":"تأكيد الإجراءات الحساسة قبل تنفيذها","Enable desktop notifications":"تفعيل إشعارات سطح المكتب","Dashboard language":"لغة لوحة التحكم",
+"ACCOUNTABILITY":"المساءلة","Review important changes and moderation activity.":"راجع التغييرات المهمة وأنشطة الإشراف.","Recent activity":"النشاط الأخير","Filter and review actions performed in your server.":"ابحث وراجع الإجراءات التي تمت في سيرفرك.","Refresh":"تحديث","Search activity…":"ابحث في النشاط…","Category":"التصنيف","All activity":"كل الأنشطة","Moderation":"الإشراف","Member events":"أحداث الأعضاء","Settings changes":"تغييرات الإعدادات","Time range":"الفترة الزمنية","Last 24 hours":"آخر 24 ساعة","Last 7 days":"آخر 7 أيام","Last 30 days":"آخر 30 يومًا","No audit events to display":"لا توجد أحداث لعرضها","Audit events will appear here after the dashboard is connected to the bot's event API.":"ستظهر أحداث السجل هنا بعد ربط لوحة التحكم بواجهة أحداث البوت.",
+"Save connection details":"حفظ بيانات الاتصال","Something went wrong.":"حدث خطأ غير متوقع.","Couldn't load your session.":"تعذر تحميل جلستك.","Couldn't load your servers.":"تعذر تحميل السيرفرات."
+};
+function localizeDashboard(root: HTMLElement, language: Language) {
+  const dict = translations;
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const raw = node.nodeValue || "";
+      const trimmed = raw.trim();
+      if (language === "ar" && trimmed && dict[trimmed]) {
+        node.nodeValue = raw.replace(trimmed, dict[trimmed]);
+      } else if (language === "en" && trimmed) {
+        const english = Object.keys(dict).find(key => dict[key] === trimmed);
+        if (english) node.nodeValue = raw.replace(trimmed, english);
+      }
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const el = node as HTMLElement;
+      for (const attr of ["placeholder", "title", "aria-label"]) {
+        const value = el.getAttribute(attr);
+        if (value) {
+          if (language === "ar" && dict[value]) el.setAttribute(attr, dict[value]);
+          if (language === "en") {
+            const english = Object.keys(dict).find(key => dict[key] === value);
+            if (english) el.setAttribute(attr, english);
+          }
+        }
+      }
+      Array.from(node.childNodes).forEach(walk);
+    }
+  };
+  walk(root);
+}
 
 type DiscordUser = { id: string; username: string; global_name?: string | null; avatar?: string | null };
 type ServerItem = { id: string; name: string; icon: string | null; owner: boolean };
@@ -56,6 +109,7 @@ export default function Home() {
   const [serverOpen, setServerOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [toast, setToast] = useState("");
+  const [language, setLanguage] = useState<Language>("en");
 
   async function loadSession() {
     setLoading(true); setError("");
@@ -77,6 +131,27 @@ export default function Home() {
   }
 
   useEffect(() => { void loadSession(); }, []);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("controlhub-language");
+    if (saved === "ar" || saved === "en") setLanguage(saved);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language === "ar" ? "ar" : "en";
+    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+    document.body.dataset.language = language;
+    const root = document.querySelector(".dashboard");
+    if (!root) return;
+    localizeDashboard(root, language);
+    const observer = new MutationObserver(() => localizeDashboard(root as HTMLElement, language));
+    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
+    return () => observer.disconnect();
+  }, [language, loading, active, user, servers.length, selectedServer, accountOpen, mobileNav]);
+
+  function toggleLanguage() {
+    setLanguage(current => { const next = current === "en" ? "ar" : "en"; window.localStorage.setItem("controlhub-language", next); return next; });
+  }
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -137,7 +212,7 @@ export default function Home() {
     }
   }
 
-  return <main className="dashboard">
+  return <main className="dashboard" data-language={language}>
     <aside className={`sidebar ${mobileNav ? "mobile-open" : ""}`}>
       <div className="brand"><div className="brand-symbol"><Bot size={22}/></div><div><strong>CONTROL<span>HUB</span></strong><small>DISCORD AI PLATFORM</small></div><button className="mobile-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
       <div className="server-switch-wrap"><span className="side-caption">ACTIVE WORKSPACE</span><button className="server-switch" onClick={()=>setServerOpen(v=>!v)}><span className="guild-avatar small">{selectedIcon ? <img src={selectedIcon} alt=""/> : selected?.name?.slice(0,1) || "D"}</span><span className="guild-info"><strong>{selected?.name || "Select a server"}</strong><small>{selected ? "Server workspace" : "No server selected"}</small></span><ChevronDown size={15}/></button>{serverOpen && <div className="server-dropdown">{servers.map(s=><button key={s.id} onClick={()=>{setSelectedServer(s.id);setServerOpen(false);}}>{s.name}{selectedServer===s.id&&<Check size={14}/>}</button>)}{!servers.length&&<span>Connect Discord to load servers.</span>}</div>}</div>
@@ -146,7 +221,7 @@ export default function Home() {
     </aside>
     {mobileNav && <button className="mobile-scrim" onClick={()=>setMobileNav(false)} aria-label="Close menu"/>}
     <section className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="crumbs"><span>Workspace</span><i>/</i><strong>{active}</strong></div></div><div className="topbar-right"><span className="connection-indicator"><i/>{user?"DISCORD CONNECTED":"NOT CONNECTED"}</span><button className="top-icon" onClick={()=>void loadSession()} title="Refresh"><RefreshCw size={16}/></button><div className="account-wrap"><button className="account-trigger" onClick={()=>setAccountOpen(v=>!v)} aria-expanded={accountOpen}>{avatarUrl?<img src={avatarUrl} alt="Discord avatar"/>:<span className="avatar-fallback"><UserRound size={17}/></span>}<span className="account-name">{user?.global_name||user?.username||"Account"}</span><ChevronDown size={14}/></button>{accountOpen&&<div className="account-menu"><div className="account-menu-head">{avatarUrl?<img src={avatarUrl} alt=""/>:<span className="avatar-fallback"><UserRound size={17}/></span>}<div><strong>{user?.global_name||user?.username||"Guest"}</strong><small>{user? `@${user.username}`:"Not connected"}</small></div></div><div className="account-menu-divider"/><button onClick={()=>{setActive("Bot settings");setAccountOpen(false);}}><UserRound size={15}/> Account & preferences</button><button onClick={()=>{setActive("Bot settings");setAccountOpen(false);}}><Settings2 size={15}/> Dashboard settings</button>{user?<button className="signout-menu" onClick={()=>void logout()}><LogOut size={15}/> Sign out</button>:<a href="/api/auth/discord"><Plus size={15}/> Connect Discord</a>}</div>}</div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="crumbs"><span>Workspace</span><i>/</i><strong>{active}</strong></div></div><div className="topbar-right"><button className="language-switch" onClick={toggleLanguage} title="Change language"><Languages size={15}/><span>{language === "en" ? "العربية" : "English"}</span></button><span className="connection-indicator"><i/>{user?"DISCORD CONNECTED":"NOT CONNECTED"}</span><button className="top-icon" onClick={()=>void loadSession()} title="Refresh"><RefreshCw size={16}/></button><div className="account-wrap"><button className="account-trigger" onClick={()=>setAccountOpen(v=>!v)} aria-expanded={accountOpen}>{avatarUrl?<img src={avatarUrl} alt="Discord avatar"/>:<span className="avatar-fallback"><UserRound size={17}/></span>}<span className="account-name">{user?.global_name||user?.username||"Account"}</span><ChevronDown size={14}/></button>{accountOpen&&<div className="account-menu"><div className="account-menu-head">{avatarUrl?<img src={avatarUrl} alt=""/>:<span className="avatar-fallback"><UserRound size={17}/></span>}<div><strong>{user?.global_name||user?.username||"Guest"}</strong><small>{user? `@${user.username}`:"Not connected"}</small></div></div><div className="account-menu-divider"/><button onClick={()=>{setActive("Bot settings");setAccountOpen(false);}}><UserRound size={15}/> Account & preferences</button><button onClick={()=>{setActive("Bot settings");setAccountOpen(false);}}><Settings2 size={15}/> Dashboard settings</button>{user?<button className="signout-menu" onClick={()=>void logout()}><LogOut size={15}/> Sign out</button>:<a href="/api/auth/discord"><Plus size={15}/> Connect Discord</a>}</div>}</div></div></header>
       <div className="content-wrap">
         {error&&<div className="error-banner">{error}</div>}
         {active==="Overview"?<Overview/>:<ModuleContent/>}
