@@ -34,7 +34,7 @@ function createSystemEmbed(
 
   const embed = new EmbedBuilder()
     .setColor(0x5865f2)
-    .setTitle("Gamblias")
+    .setTitle("Server Bot")
     .setDescription(safeContent)
     .setTimestamp();
 
