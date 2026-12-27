@@ -9,7 +9,7 @@ import type {
 
 /**
  * Central command aliases.
- * Only the alias matching the guild's selected language is accepted.
+ * Both Arabic and English aliases are accepted; response language remains guild-specific.
  */
 export const COMMAND_ALIASES = {
   warn: {
@@ -72,7 +72,7 @@ export const COMMAND_ALIASES = {
 export type CommandAliasKey = keyof typeof COMMAND_ALIASES;
 
 const EXTRA_COMMAND_ALIASES: Partial<Record<CommandAliasKey, Record<GuildLanguage, string[]>>> = {
-  timeout: { ar: ["تايم اوت"], en: ["timeout", "timeout"] },
+  timeout: { ar: ["تايم اوت"], en: ["timeout"] },
   removeWarn: { ar: ["إزالة تحذير", "ازالة تحذير"], en: ["unwarn", "remove-warn"] },
   removeTimeout: { ar: ["إزالة تايم", "ازالة تايم"], en: ["untimeout", "remove-timeout"] },
   warn: { ar: ["تحذير"], en: ["warning"] },
@@ -147,7 +147,7 @@ export async function getLocalizedCommandRemainder(
     for (const alias of [...new Set(candidates)].sort((a, b) => b.length - a.length)) {
       if (!variant.slice(0, alias.length).toLocaleLowerCase().startsWith(alias.toLocaleLowerCase())) continue;
       const remainder = variant.slice(alias.length);
-      if (remainder.length > 0 && !/^\\s/u.test(remainder)) continue;
+      if (remainder.length > 0 && !/^\s/u.test(remainder)) continue;
       return remainder.trim();
     }
   }
