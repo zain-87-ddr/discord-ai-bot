@@ -141,3 +141,16 @@ test("supports direct-message conversations with an isolated DM history scope", 
     { role: "assistant", content: "I can help with that." },
   ]);
 });
+
+test("delivers generated source code as a downloadable file", async () => {
+  const { request, deliveries } = createRequest();
+  await handleConversationRequest(request, {
+    contextStore: new ConversationContextStore(),
+    provider: {
+      generateReply: async () => "Here is the file:\n```ts path=src/example.ts\nexport const answer = 42;\n```",
+    },
+  });
+  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries[0].files.length, 1);
+  assert.equal(deliveries[0].files[0].name, "example.ts");
+});
