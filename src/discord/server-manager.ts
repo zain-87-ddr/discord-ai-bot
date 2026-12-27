@@ -13,7 +13,11 @@ type PendingPlan = { ownerId: string; guildId: string; plan: ServerPlan; expires
 const pendingPlans = new Map<string, PendingPlan>();
 
 export function isServerManagementRequest(prompt: string): boolean {
-  return /بطول|قنوات|قناة|رولات|رول|رتب السيرفر|نظم السيرفر|جهز السيرفر|اعمل سيرفر|انشئ|أنشئ|اعمل (?:لي )?(?:category|channel|role)|create (?:a )?(?:server|channel|role|category)|set up (?:a )?tournament|organize (?:the )?server|server setup/i.test(prompt);
+  const text = prompt.trim().toLowerCase();
+  // Route only explicit infrastructure-creation requests here.
+  // Tournament announcements, applications, rules, results and other follow-up tasks
+  // must stay in the normal assistant flow instead of generating another server layout.
+  return /(?:اعمل|أنشئ|انشئ|ضيف|اضف|سوّي|جهز|جهّز|create|add|make|set up)\\s*(?:لي\\s*)?(?:(?:رومات|روم|قنوات|قناة|رولات|رول|تصنيفات|كاتيجوري|category|channels?|roles?|categories?)\\b)|(?:جهز|جهّز|نظم|نظّم|اعمل|أنشئ|انشئ)\\s+(?:السيرفر|سيرفر|server)(?:\\s|$)|(?:create|set up)\\s+(?:a\\s+)?(?:discord\\s+)?(?:server|channels?|roles?|categories?)\\b|server\\s+(?:setup|structure)\\b/i.test(text);
 }
 
 function validatePlan(value: ServerPlan): ServerPlan {
@@ -81,10 +85,38 @@ function planText(plan: ServerPlan): string {
 export async function createServerPlanPreview(message: Message, provider: AIProvider, prompt: string): Promise<void> {
   if (!message.guild) return;
   if (!provider.generateServerPlan) throw new Error("The configured AI provider does not support server planning.");
-  const plan = validatePlan(await provider.generateServerPlan(prompt));
+  const proposed = validatePlan(await provider.generateServerPlan(prompt));
+  // Never create duplicate roles, categories or channels when the same setup request is repeated.
+  const [existingRoles, existingChannels] = await Promise.all([
+    message.guild.roles.fetch(),
+    message.guild.channels.fetch(),
+  ]);
+  const roleNames = new Set(existingRoles.map((role) => role.name.trim().toLowerCase()));
+  const channelNames = new Set(existingChannels.filter(Boolean).map((channel) => channel!.name.trim().toLowerCase()));
+  const skipped: string[] = [];
+  const roles = proposed.roles.filter((role) => {
+    if (roleNames.has(role.name.trim().toLowerCase())) { skipped.push(`رول ${role.name}`); return false; }
+    return true;
+  });
+  const categories = proposed.categories
+    .filter((category) => {
+      if (channelNames.has(category.name.trim().toLowerCase())) { skipped.push(`تصنيف ${category.name}`); return false; }
+      return true;
+    })
+    .map((category) => ({
+      ...category,
+      channels: category.channels.filter((channel) => {
+        const key = channel.name.trim().toLowerCase();
+        if (channelNames.has(key)) { skipped.push(`قناة ${channel.name}`); return false; }
+        channelNames.add(key);
+        return true;
+      }),
+    }));
+  const plan = { ...proposed, roles, categories, summary: proposed.summary };
   const total = plan.roles.length + plan.categories.reduce((sum, category) => sum + category.channels.length + 1, 0);
   if (total === 0) {
-    await message.reply({ content: plan.summary || "مش واضح إيه التغييرات المطلوبة. وضّح القنوات والرولات اللي محتاجها.", allowedMentions: { repliedUser: false } });
+    const note = skipped.length ? ` العناصر دي موجودة بالفعل ومش هتتكرر: ${skipped.join("، ")}.` : "";
+    await message.reply({ content: (plan.summary || "مفيش عناصر جديدة محتاجة إنشاء.") + note, allowedMentions: { repliedUser: false } });
     return;
   }
   const id = randomUUID();
