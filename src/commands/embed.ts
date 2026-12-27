@@ -859,7 +859,7 @@ function buildEditorModal(
 function recoverPublishedVariables(style: EmbedStyle): Record<string, string | number | null | undefined> {
   const variables: Record<string, string | number | null | undefined> = {};
   for (const field of style.fields ?? []) {
-    const label = field.name.replace(/[^\\p{L}\\p{N}]/gu, "").toLowerCase();
+    const label = field.name.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
     if (label.includes("member") || label.includes("العضو")) variables.member ??= field.value;
     if (label.includes("moderator") || label.includes("بواسطة")) variables.moderator ??= field.value;
     if (label.includes("reason") || label.includes("السبب")) variables.reason ??= field.value;
