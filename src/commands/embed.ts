@@ -1085,6 +1085,7 @@ export async function handleEmbedInteraction(
       draft.style = structuredClone(
         getEmbedStyle(draft.guildId, template) ?? {},
       );
+      draft.variables = {};
 
       await interaction.update(
         buildEditor(draftId, draft),
