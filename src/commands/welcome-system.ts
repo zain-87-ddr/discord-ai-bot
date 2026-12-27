@@ -5,6 +5,7 @@ import {
   PermissionFlagsBits,
   SlashCommandBuilder,
   TextInputBuilder,
+  type GuildBasedChannel,
   TextInputStyle,
 } from "discord.js";
 
@@ -32,7 +33,7 @@ export const welcomeSystemCommand: BotCommand = {
         .setDescription("Where welcome messages will be posted. Defaults to this channel.")
         .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
         .setRequired(false),
-    ),
+    ) as SlashCommandBuilder,
 
   async execute(interaction) {
     if (!interaction.guild) {
@@ -49,9 +50,9 @@ export const welcomeSystemCommand: BotCommand = {
       return;
     }
 
-    const selectedWelcomeChannel = interaction.options.getChannel("welcome_channel");
-    const welcomeChannel = selectedWelcomeChannel ?? interaction.channel;
-    const rulesChannel = interaction.options.getChannel("rules_channel");
+    const selectedWelcomeChannel = interaction.options.getChannel("welcome_channel") as GuildBasedChannel | null;
+    const welcomeChannel = selectedWelcomeChannel ?? interaction.channel as GuildBasedChannel | null;
+    const rulesChannel = interaction.options.getChannel("rules_channel") as GuildBasedChannel | null;
 
     if (!welcomeChannel || !welcomeChannel.isTextBased() || !welcomeChannel.isSendable() || !rulesChannel || !rulesChannel.isTextBased()) {
       await interaction.reply({
