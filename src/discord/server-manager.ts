@@ -9,6 +9,8 @@ import type { ButtonInteraction, Message } from "discord.js";
 import { randomUUID } from "node:crypto";
 import type { AIProvider, ServerPlan } from "../ai/provider.js";
 import { setAutoRole } from "../autorole/autorole.ts";
+import { resolveAdminTier } from "../permissions/role-access.ts";
+import type { RoleConfigStore } from "../storage/role-config-store.ts";
 
 type PendingPlan = { ownerId: string; guildId: string; plan: ServerPlan; expiresAt: number };
 const pendingPlans = new Map<string, PendingPlan>();
@@ -144,7 +146,7 @@ export async function createServerPlanPreview(message: Message, provider: AIProv
   });
 }
 
-export async function handleServerPlanInteraction(interaction: ButtonInteraction): Promise<boolean> {
+export async function handleServerPlanInteraction(interaction: ButtonInteraction, roleConfigStore: RoleConfigStore): Promise<boolean> {
   if (!interaction.customId.startsWith("server-plan:")) return false;
   const [, action, id] = interaction.customId.split(":");
   const pending = pendingPlans.get(id ?? "");
@@ -157,8 +159,11 @@ export async function handleServerPlanInteraction(interaction: ButtonInteraction
     await interaction.reply({ content: "صاحب الطلب فقط يقدر يوافق على التنفيذ أو يلغيه.", ephemeral: true });
     return true;
   }
+  const requestingMember = interaction.guild ? await interaction.guild.members.fetch(interaction.user.id).catch(() => null) : null;
   if (!interaction.guild || interaction.guild.id !== pending.guildId ||
-      !interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+      !requestingMember || resolveAdminTier(requestingMember, roleConfigStore) !== "upper" ||
+      !interaction.memberPermissions?.has(PermissionFlagsBits.ManageRoles) ||
+      !interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
     await interaction.reply({ content: "تنفيذ تغييرات السيرفر متاح لمدير السيرفر فقط.", ephemeral: true });
     return true;
   }
