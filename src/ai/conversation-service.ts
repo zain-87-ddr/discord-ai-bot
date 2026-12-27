@@ -19,11 +19,8 @@ export async function handleConversationRequest(
   request: ConversationRequest,
   dependencies: ConversationServiceDependencies,
 ): Promise<void> {
-  const guildId = request.sourceMessage.guildId;
-  if (!guildId) throw new Error("Conversation requests must originate in a server.");
-
   const scope = {
-    guildId,
+    guildId: request.sourceMessage.guildId ?? "direct-messages",
     channelId: request.sourceMessage.channelId,
     userId: request.sourceMessage.author.id,
   };
