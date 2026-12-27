@@ -236,7 +236,7 @@ process.once("SIGTERM", () => shutdown("SIGTERM"));
 if (clientId) {
   const rest = new REST({ version: "10" }).setToken(token);
   const legacyCommands = [setupCommand, setupLogSystemCommand, setupTicketsCommand, setupAutoRoleCommand, permissionsCommand, embedCommand, welcomeCommand, ticketPanelEditCommand];
-  const commandBody = [...roleSetupCommands, pingCommand, ...tournamentCommands, ...moderationCommands, ...legacyCommands].map((command) => command.toJSON());
+  const commandBody = [...roleSetupCommands, pingCommand, ...tournamentCommands, ...moderationCommands, ...legacyCommands.map((command) => command.data)].map((command) => command.toJSON());
   try {
     if (guildId) {
       await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commandBody });
