@@ -5,7 +5,10 @@ import {
 } from "discord.js";
 import { resolveAdminTier } from "../permissions/role-access.ts";
 import type { RoleConfigStore } from "../storage/role-config-store.ts";
-import { addWarning, getWarningCount, removeWarning, resetWarnings } from "../warnings/store.ts";
+import { addWarning, getWarningCount, removeWarning } from "../warnings/store.ts";
+import { getWarningAction, WARNING_TIMEOUT_MS } from "../warnings/policy.ts";
+import { sendModerationNotice } from "../moderation/dm.ts";
+import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { canManageMemberByHierarchy } from "../moderation/hierarchy.ts";
 import { setAutoRole } from "../autorole/autorole.ts";
 
@@ -168,13 +171,27 @@ async function executeAIActionPlan(message, plan, roleConfigStore: RoleConfigSto
         if (target.roles.highest.position >= message.guild.members.me.roles.highest.position) throw new Error("رتبة العضو أعلى من رتبة البوت أو مساوية لها.");
         if (plan.action === "warn") {
           requirePermission(message, PermissionFlagsBits.ModerateMembers);
-          const count = await addWarning(message.guild.id, target.id);
-          if (count >= 3) {
-            await target.timeout(30 * 60_000, "Reached three active warnings");
-            await resetWarnings(message.guild.id, target.id);
-            await message.reply({ content: `تم تحذير ${target}، ووصل للتحذير الثالث؛ تم تطبيق تايم أوت 30 دقيقة.`, allowedMentions: { repliedUser: false } });
+          const currentCount = await getWarningCount(message.guild.id, target.id);
+          const nextCount = Math.min(9, currentCount + 1);
+          const botMember = message.guild.members.me ?? await message.guild.members.fetchMe();
+          if (nextCount === 9 && !botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
+            throw new Error("البوت محتاج صلاحية Ban Members قبل التحذير التاسع.");
+          }
+          const count = await addWarning(message.guild.id, target.id, message.author.id, reason);
+          const warningAction = getWarningAction(count);
+          const language = await getGuildTextLanguage(message.guild.id);
+          if (warningAction === "ban") {
+            await target.ban({ reason: "Reached nine cumulative warnings within the four-day warning window." });
+            await sendModerationNotice(target.user, message.guild, { kind: "ban", reason, count }, language);
+            await message.reply({ content: `تم حظر ${target} تلقائيًا بعد وصوله إلى 9 تحذيرات.`, allowedMentions: { repliedUser: false } });
           } else {
-            await message.reply({ content: `تم إعطاء ${target} تحذير. عدد التحذيرات: ${count}/3.`, allowedMentions: { repliedUser: false } });
+            if (warningAction === "timeout") {
+              await target.timeout(WARNING_TIMEOUT_MS, `Reached ${count} cumulative warnings`);
+            }
+            await sendModerationNotice(target.user, message.guild, { kind: "warn", reason, count, timeoutApplied: warningAction === "timeout" }, language);
+            await message.reply({ content: warningAction === "timeout"
+              ? `تم تحذير ${target} وتطبيق تايم أوت 30 دقيقة. التحذيرات: ${count}/9.`
+              : `تم إعطاء ${target} تحذير. عدد التحذيرات: ${count}/9.`, allowedMentions: { repliedUser: false } });
           }
           return true;
         }
@@ -189,6 +206,7 @@ async function executeAIActionPlan(message, plan, roleConfigStore: RoleConfigSto
           const minutes = Number(plan.minutes);
           if (!Number.isInteger(minutes) || minutes < 1 || minutes > 40320) throw new Error("حدد مدة تايم أوت من دقيقة إلى 28 يوم.");
           await target.timeout(minutes * 60_000, reason);
+          await sendModerationNotice(target.user, message.guild, { kind: "timeout", reason, duration: `${minutes} دقيقة` }, await getGuildTextLanguage(message.guild.id));
           await message.reply({ content: `تم تطبيق تايم أوت على ${target} لمدة ${minutes} دقيقة.`, allowedMentions: { repliedUser: false } });
           return true;
         }
@@ -200,6 +218,7 @@ async function executeAIActionPlan(message, plan, roleConfigStore: RoleConfigSto
         }
         requirePermission(message, PermissionFlagsBits.BanMembers);
         await target.ban({ reason });
+        await sendModerationNotice(target.user, message.guild, { kind: "ban", reason }, await getGuildTextLanguage(message.guild.id));
         await message.reply({ content: `تم حظر ${target.user.tag}.`, allowedMentions: { repliedUser: false } });
         return true;
       }
