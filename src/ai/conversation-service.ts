@@ -1,0 +1,67 @@
+import type { ConversationRequest } from "../discord/message-intake.js";
+import { deliverConversationResponse } from "../discord/response-delivery.js";
+import type { AIProvider } from "./provider.js";
+import { ConversationContextStore } from "./conversation-context.js";
+
+export type ConversationServiceDependencies = {
+  provider: AIProvider;
+  contextStore: ConversationContextStore;
+};
+
+function detectLanguage(prompt: string): "ar" | "en" | "auto" {
+  if (/[\u0600-\u06FF]/u.test(prompt)) {
+    return "ar";
+  }
+
+  if (/[A-Za-z]/u.test(prompt)) {
+    return "en";
+  }
+
+  return "auto";
+}
+
+/**
+ * Runs one complete conversation turn using an injected AI provider.
+ * No provider is selected or configured by this module.
+ */
+export async function handleConversationRequest(
+  request: ConversationRequest,
+  dependencies: ConversationServiceDependencies,
+): Promise<void> {
+  const guildId = request.sourceMessage.guildId;
+
+  if (!guildId) {
+    throw new Error("Conversation requests must originate in a server.");
+  }
+
+  const scope = {
+    guildId,
+    channelId: request.sourceMessage.channelId,
+    userId: request.sourceMessage.author.id,
+  };
+
+  const previousMessages = dependencies.contextStore.getMessages(scope);
+  const currentUserMessage = {
+    role: "user" as const,
+    content: request.prompt,
+  };
+
+  const response = await dependencies.provider.generateReply({
+    messages: [...previousMessages, currentUserMessage],
+    language: detectLanguage(request.prompt),
+  });
+
+  const normalizedResponse = response.trim();
+
+  if (!normalizedResponse) {
+    throw new Error("The AI provider returned an empty response.");
+  }
+
+  dependencies.contextStore.addMessage(scope, currentUserMessage);
+  dependencies.contextStore.addMessage(scope, {
+    role: "assistant",
+    content: normalizedResponse,
+  });
+
+  await deliverConversationResponse(request, normalizedResponse);
+}
