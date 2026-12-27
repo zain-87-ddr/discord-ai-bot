@@ -142,6 +142,7 @@ export function addWarning(guildId: string, memberId: string, moderatorId = "unk
     const activeCount = warnings.filter((warning) => warning.status === "active").length;
     if (activeCount >= 9) return { result: 9, changed: expiredChanged };
     warnings.push({ issuedAt: now, moderatorId, reason: reason.slice(0, 1000), status: "active" });
+    if (warnings.length > 100) warnings.splice(0, warnings.length - 100);
     return { result: activeCount + 1, changed: true };
   });
 }
