@@ -4,28 +4,47 @@ import type { ConversationRequest } from "./message-intake.js";
 const DISCORD_MESSAGE_LIMIT = 1_900;
 
 function splitMessage(content: string): string[] {
+  const lines = content.trim().split(/(?<=\n)/u);
   const chunks: string[] = [];
-  let remaining = content.trim();
+  let current = "";
+  let openFence: string | null = null;
 
-  while (remaining.length > DISCORD_MESSAGE_LIMIT) {
-    let splitAt = remaining.lastIndexOf("\n", DISCORD_MESSAGE_LIMIT);
+  const pushCurrent = (): void => {
+    if (!current.trim()) return;
+    const completed = openFence ? `${current.trimEnd()}\n${openFence.slice(0, 3)}` : current.trimEnd();
+    chunks.push(completed);
+    current = openFence ? `${openFence}\n` : "";
+  };
 
-    if (splitAt < DISCORD_MESSAGE_LIMIT / 2) {
-      splitAt = remaining.lastIndexOf(" ", DISCORD_MESSAGE_LIMIT);
+  for (const line of lines) {
+    const fenceMatch = line.trim().match(/^(```+|~~~+)(.*)$/u);
+    if (current.length + line.length > DISCORD_MESSAGE_LIMIT - (openFence ? 4 : 0)) {
+      pushCurrent();
     }
 
-    if (splitAt < DISCORD_MESSAGE_LIMIT / 2) {
-      splitAt = DISCORD_MESSAGE_LIMIT;
+    if (current.length + line.length > DISCORD_MESSAGE_LIMIT) {
+      let remaining = line;
+      while (remaining.length > DISCORD_MESSAGE_LIMIT - current.length) {
+        const available = DISCORD_MESSAGE_LIMIT - current.length;
+        current += remaining.slice(0, available);
+        remaining = remaining.slice(available);
+        pushCurrent();
+      }
+      current += remaining;
+    } else {
+      current += line;
     }
 
-    chunks.push(remaining.slice(0, splitAt).trim());
-    remaining = remaining.slice(splitAt).trim();
+    if (fenceMatch) {
+      if (openFence) openFence = null;
+      else openFence = fenceMatch[1] + fenceMatch[2];
+    }
   }
 
-  if (remaining) {
-    chunks.push(remaining);
+  if (current.trim()) {
+    if (openFence) current = `${current.trimEnd()}\n${openFence.slice(0, 3)}`;
+    chunks.push(current.trimEnd());
   }
-
   return chunks;
 }
 
@@ -34,10 +53,7 @@ export async function deliverConversationResponse(
   response: string,
 ): Promise<void> {
   const chunks = splitMessage(response);
-
-  if (chunks.length === 0) {
-    return;
-  }
+  if (chunks.length === 0) return;
 
   if (request.destination === "dm") {
     try {
