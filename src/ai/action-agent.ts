@@ -216,7 +216,8 @@ export async function handleAIActionRequest(message, provider, prompt, roleConfi
         const roleName = typeof plan.role === "string" ? plan.role.trim() : "";
         if (!roleName || roleName.length > 100) throw new Error("اكتب اسم الرتبة الجديدة (من 1 إلى 100 حرف).");
         if (/^(?:everyone|@everyone)$/iu.test(roleName)) throw new Error("لا يمكن إنشاء أو تعديل رتبة everyone.");
-        const created = await message.guild.roles.create({ name: roleName, permissions: [], mentionable: false, reason });
+        if (resolveRole(message, roleName)) throw new Error("الرول ده موجود بالفعل. لو عايز تعدله استخدم طلب تعديل الرول.");
+        const created = await message.guild.roles.create({ name: roleName, permissions: [], mentionable: plan.mentionable === true, hoist: plan.hoist === true, ...(typeof plan.color === "string" && /^#[0-9a-f]{6}$/iu.test(plan.color) ? { color: Number.parseInt(plan.color.slice(1), 16) } : {}), reason });
         await message.reply({ content: `تم إنشاء الرتبة **${created.name}** بدون أي صلاحيات إضافية.`, allowedMentions: { repliedUser: false } });
         return true;
       }
@@ -280,6 +281,7 @@ export async function handleAIActionRequest(message, provider, prompt, roleConfi
       case "create_channel": {
         requirePermission(message, PermissionFlagsBits.ManageChannels);
         if (!plan.value?.trim()) throw new Error("اكتب اسم القناة المطلوبة.");
+        const normalizedChannelName = plan.value.trim().toLowerCase().replace(/\\s+/g, "-").slice(0, 100);
         const type = plan.channel_type === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
         const parent = typeof plan.category === "string" && plan.category.trim() ? message.guild.channels.cache.find(item => item.type === ChannelType.GuildCategory && normalize(item.name) === normalize(plan.category)) : null;
         if (plan.category && !parent) throw new Error("مش قادر أحدد التصنيف المطلوب للقناة.");
