@@ -122,6 +122,22 @@ async function downloadGeneratedImage(url: string): Promise<ImagePayload> {
   return { bytes, contentType, extension: extensionFor(contentType) };
 }
 
+function imagePayloadFromBytes(bytes: Buffer): ImagePayload {
+  if (!bytes.length || bytes.length > MAX_OUTPUT_BYTES) {
+    throw new Error("الصورة الناتجة فارغة أو أكبر من حد رفع Discord.");
+  }
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    return { bytes, contentType: "image/png", extension: "png" };
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { bytes, contentType: "image/jpeg", extension: "jpg" };
+  }
+  if (bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") {
+    return { bytes, contentType: "image/webp", extension: "webp" };
+  }
+  throw new Error("نموذج الصور رجّع بيانات لا تبدو كملف PNG أو JPG أو WebP صالح.");
+}
+
 function imageAttachment(payload: ImagePayload, filename: string): AttachmentBuilder {
   return new AttachmentBuilder(payload.bytes, { name: filename });
 }
@@ -133,10 +149,9 @@ async function generateImage(accountId: string, apiToken: string, prompt: string
   });
   const encoded = result.result?.image;
   if (!encoded || typeof encoded !== "string") throw new Error("نموذج توليد الصور لم يرجع ملف صورة.");
-  const base64 = encoded.replace(/^data:image\/[a-z0-9.+-]+;base64,/iu, "");
-  const bytes = Buffer.from(base64, "base64");
-  if (!bytes.length || bytes.length > MAX_OUTPUT_BYTES) throw new Error("الصورة الناتجة أكبر من حد رفع Discord أو غير صالحة.");
-  return { bytes, contentType: "image/jpeg", extension: "jpg" };
+  const base64 = encoded.replace(/^data:image\/[a-z0-9.+-]+;base64,/iu, "").replace(/\s+/gu, "");
+  if (!/^[a-z0-9+/]+={0,2}$/iu.test(base64)) throw new Error("نموذج الصور رجّع بيانات Base64 غير صالحة.");
+  return imagePayloadFromBytes(Buffer.from(base64, "base64"));
 }
 
 async function understandImage(accountId: string, apiToken: string, image: ImagePayload, question: string): Promise<string> {
@@ -206,11 +221,14 @@ export async function handleImageRequest(
   try {
     if (shouldGenerate) {
       const image = await generateImage(config.accountId, config.apiToken, prompt);
-      await status.edit({
-        content: "تم إنشاء الصورة.",
+      console.info(`Image generation produced ${image.bytes.length} bytes (${image.contentType}). Uploading to Discord.`);
+      const sent = await message.reply({
+        content: "الصورة الناتجة:",
         files: [imageAttachment(image, `generated-${Date.now()}.${image.extension}`)],
-        allowedMentions: { parse: [] },
+        allowedMentions: { repliedUser: false },
       });
+      if (sent.attachments.size !== 1) throw new Error("Discord accepted the message but did not confirm an image attachment.");
+      await status.edit({ content: "تم إنشاء الصورة وإرسالها بنجاح.", allowedMentions: { parse: [] } });
       return true;
     }
 
@@ -225,11 +243,13 @@ export async function handleImageRequest(
         return true;
       }
       const edited = await editImage(config.accountId, config.apiToken, attachment.url, prompt);
-      await status.edit({
-        content: "تم تعديل الصورة.",
+      const sent = await message.reply({
+        content: "الصورة بعد التعديل:",
         files: [imageAttachment(edited, `edited-${Date.now()}.${edited.extension}`)],
-        allowedMentions: { parse: [] },
+        allowedMentions: { repliedUser: false },
       });
+      if (sent.attachments.size !== 1) throw new Error("Discord did not confirm the edited image attachment.");
+      await status.edit({ content: "تم تعديل الصورة وإرسالها بنجاح.", allowedMentions: { parse: [] } });
       return true;
     }
 
