@@ -474,8 +474,8 @@ function buildEditor(
   const targetNotice = draft.targetMessageId
     ? new TextDisplayBuilder().setContent(
         draft.language === "ar"
-          ? "### تعديل رسالة منشورة\n**النظام المرتبط:** " + (selectedTemplate?.ar ?? draft.template) + "\n**Message ID:** \`" + draft.targetMessageId + "\`\nسيتم تحديث نفس الرسالة عند الحفظ، ولن يتم إرسال نسخة جديدة."
-          : "### Editing a published message\n**Associated system:** " + (selectedTemplate?.en ?? draft.template) + "\n**Message ID:** \`" + draft.targetMessageId + "\`\nSaving updates this same message; no duplicate will be posted.",
+          ? "### تعديل رسالة منشورة\n**النظام المرتبط:** " + (selectedTemplate?.ar ?? draft.template) + " (" + getTemplateSource(draft.template) + ")" + "\n**Message ID:** \`" + draft.targetMessageId + "\`\nسيتم تحديث نفس الرسالة عند الحفظ، ولن يتم إرسال نسخة جديدة."
+          : "### Editing a published message\n**Associated system:** " + (selectedTemplate?.en ?? draft.template) + " (" + getTemplateSource(draft.template) + ")" + "\n**Message ID:** \`" + draft.targetMessageId + "\`\nSaving updates this same message; no duplicate will be posted.",
       )
     : undefined;
 
