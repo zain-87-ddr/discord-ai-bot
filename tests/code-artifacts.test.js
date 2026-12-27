@@ -26,6 +26,6 @@ test("supports multiple language blocks and ignores empty blocks", () => {
 
 test("does not create attachments for oversized code output", () => {
   const large = "x".repeat(7 * 1024 * 1024 + 1);
-  const files = extractCodeArtifacts("```txt\\n" + large + "\\n```");
+  const files = extractCodeArtifacts("```txt\n" + large + "\n```");
   assert.deepEqual(files, []);
 });
