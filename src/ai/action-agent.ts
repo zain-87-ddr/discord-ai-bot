@@ -204,7 +204,7 @@ export async function handleAIActionRequest(message, provider, prompt, roleConfi
         return true;
       }
       case "create_channel": {
-        requirePermission(message, null, PermissionFlagsBits.ManageChannels);
+        requirePermission(message, PermissionFlagsBits.ManageChannels);
         if (!plan.value?.trim()) throw new Error("اكتب اسم القناة المطلوبة.");
         const type = plan.channel_type === "voice" ? ChannelType.GuildVoice : ChannelType.GuildText;
         const created = await message.guild.channels.create({ name: plan.value.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 100), type, reason });
