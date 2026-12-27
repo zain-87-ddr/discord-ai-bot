@@ -261,7 +261,7 @@ function installChannelSendPolicy(
     ...args: any[]
   ) {
     const sourceEmbed = Array.isArray(payload?.embeds) ? payload.embeds[0] : undefined;
-    const metadata = sourceEmbed as (EmbedBuilder & { __gambliasTemplate?: string; __gambliasSnapshot?: any }) | undefined;
+    const metadata = sourceEmbed as (EmbedBuilder & { __gambliasTemplate?: string; __gambliasSnapshot?: any; __gambliasVariables?: any }) | undefined;
     const result = originalSend.call(
       this,
       convertToComponentsV2(
@@ -281,6 +281,7 @@ function installChannelSendPolicy(
           messageId: message.id,
           template: metadata.__gambliasTemplate,
           style: metadata.__gambliasSnapshot,
+          variables: metadata.__gambliasVariables ?? {},
         });
       }
       return message;
@@ -378,6 +379,7 @@ export function installEmbedPolicy(
               messageId: sentMessage.id,
               template: metadata.__gambliasTemplate,
               style: metadata.__gambliasSnapshot,
+              variables: metadata.__gambliasVariables ?? {},
             });
           }
           return sentMessage;
