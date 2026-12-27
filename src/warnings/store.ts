@@ -33,7 +33,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 async function loadStore(): Promise<WarningStore> {
   try {
-    const parsed: unknown = JSON.parse(await readFile(dataPath, "utf8"));
+    const raw = await readFile(dataPath, "utf8");
+    // Older builds accidentally wrote the two literal characters "\n" after the JSON document.
+    // Remove only that known trailing artifact; leave any other corruption visible instead of discarding data.
+    const normalized = raw.replace(/\\n\\s*$/u, "");
+    const parsed: unknown = JSON.parse(normalized);
     if (!isRecord(parsed)) throw new Error(`Warning store must contain a JSON object: ${dataPath}`);
     const store: WarningStore = {};
     for (const [guildId, rawGuild] of Object.entries(parsed)) {
@@ -119,7 +123,7 @@ function scheduleNextExpiration(store: WarningStore) {
 async function persistStore(store: WarningStore) {
   await mkdir(dirname(dataPath), { recursive: true });
   const temporaryPath = `${dataPath}.${process.pid}.tmp`;
-  await writeFile(temporaryPath, `${JSON.stringify(store, null, 2)}\\n`, "utf8");
+  await writeFile(temporaryPath, `${JSON.stringify(store, null, 2)}\n`, "utf8");
   await rename(temporaryPath, dataPath);
 }
 
