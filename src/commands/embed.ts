@@ -78,6 +78,7 @@ type Draft = {
   templatePage: number;
   targetChannelId?: string;
   targetMessageId?: string;
+  variables?: Record<string, string | number | null | undefined>;
 };
 
 type EditorInteraction =
@@ -219,6 +220,7 @@ function insertEmoji(
 function buildPreview(
   style: EmbedStyle,
   draft: Draft,
+  includeEditorInfo = true,
 ): ContainerBuilder {
   const embed = new EmbedBuilder();
 
@@ -296,6 +298,8 @@ function buildPreview(
     embed,
     style.separators,
   );
+
+  if (!includeEditorInfo) return container;
 
   const template = EMBED_TEMPLATES.find(
     (item) => item.value === draft.template,
@@ -935,6 +939,7 @@ export const embedCommand: BotCommand = {
       style: structuredClone(
         published?.style ?? getEmbedStyle(interaction.guild.id, template) ?? {},
       ),
+      variables: structuredClone(published?.variables ?? {}),
     };
 
     drafts.set(draftId, draft);
@@ -1259,8 +1264,23 @@ export async function handleEmbedInteraction(
             throw new Error("Target channel is not a text channel.");
           }
           const targetMessage = await channel.messages.fetch(draft.targetMessageId);
+          const resolvedStyle = structuredClone(draft.style);
+          const resolveValue = (value: string) =>
+            value.replace(/\\{([a-zA-Z0-9_]+)\\}/g, (match, key) => {
+              const replacement = draft.variables?.[key];
+              return replacement === undefined || replacement === null ? match : String(replacement);
+            });
+          if (resolvedStyle.title !== undefined) resolvedStyle.title = resolveValue(resolvedStyle.title);
+          if (resolvedStyle.description !== undefined) resolvedStyle.description = resolveValue(resolvedStyle.description);
+          if (resolvedStyle.author) resolvedStyle.author.name = resolveValue(resolvedStyle.author.name);
+          if (resolvedStyle.footer) resolvedStyle.footer.text = resolveValue(resolvedStyle.footer.text);
+          if (resolvedStyle.fields) resolvedStyle.fields = resolvedStyle.fields.map((field) => ({
+            ...field,
+            name: resolveValue(field.name),
+            value: resolveValue(field.value),
+          }));
           await targetMessage.edit({
-            components: [buildPreview(draft.style, draft)],
+            components: [buildPreview(resolvedStyle, draft, false)],
             flags: MessageFlags.IsComponentsV2,
           });
           savePublishedEmbed({
