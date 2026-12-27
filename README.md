@@ -1,56 +1,35 @@
 # Discord AI Bot
 
-A Discord bot foundation for member-facing AI conversations and separate senior/staff role configuration.
+A Discord bot with AI conversations and separate server role configuration.
 
-## Current status
+## Implemented
 
-Implemented:
-- Discord message intake for bot mentions and replies to the bot.
-- Trailing `dm` marker detection and private-message delivery path.
-- Per-member, per-server, per-channel conversation context with a bounded history.
-- Per-member request cooldown and prompt-length guard.
-- Provider-independent conversation service with Arabic/English language detection.
-- SQLite-backed, per-server role configuration.
-- Administrator-only `/setup_upper` and `/setup_staff` commands with multi-role selection.
-- Senior administration precedence when a member has roles in both tiers.
-- Automated type-checking and tests in GitHub Actions.
+- Bot mention and reply-based conversations; trailing `dm` requests a private reply.
+- Per-member, per-server, per-channel conversation context (in memory; cleared on restart).
+- Per-member cooldown and prompt-length guard.
+- Cloudflare Workers AI provider integration with Arabic/English response guidance.
+- SQLite-backed per-server role configuration.
+- Administrator-only `/setup_upper` and `/setup_staff` role selection.
+- `/ping` command and automated CI tests.
 
-Not active yet:
-- AI replies are intentionally disabled. No AI provider is connected, and member messages are not sent to an external AI service.
-- Web research and image generation.
-- Staff-tier actions; the exact capabilities have not been defined.
-- Conversation history is currently held in process memory and is cleared when the bot restarts.
+## Enable AI
 
-## Requirements
+The bot uses Cloudflare Workers AI through its REST API. Cloudflare currently documents 10,000 Neurons per day at no charge on the Workers Free plan. Once the free quota is exhausted, requests should stop on the Free plan. Do not upgrade to a paid plan or enable billing if this project must remain free. Review the current [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) and [Cloudflare terms](https://www.cloudflare.com/terms/).
+
+The account owner (a parent/guardian where required) must review the terms and create the account and API token. Never share account passwords, identity documents, or API tokens in chat. Add these secrets privately to the hosting environment:
+
+- `CLOUDFLARE_ACCOUNT_ID`
+- `CLOUDFLARE_API_TOKEN`
+- Optional `CLOUDFLARE_AI_MODEL`
+
+Default model: `@cf/google/gemma-4-26b-a4b-it`. AI remains disabled until both required values are present. Do not commit tokens to GitHub or post them in Discord.
+
+## Discord and hosting requirements
 
 - Node.js 26 or newer.
-- A Discord application and bot token.
-- The bot invitation must include the `bot` and `applications.commands` scopes.
-- Enable **Message Content Intent** in the Discord Developer Portal for mention/reply intake.
+- `DISCORD_TOKEN` and `DISCORD_CLIENT_ID` in host environment variables.
+- Enable Message Content Intent in Discord Developer Portal.
+- Build: `npm run build`; start: `npm start`; branch: `main`.
+- Set `DATABASE_PATH` to a persistent volume path in production.
 
-## Environment
-
-Configure these values privately in the hosting provider's environment settings:
-
-- `DISCORD_TOKEN`: bot token.
-- `DISCORD_CLIENT_ID`: Discord application ID, needed to register slash commands.
-- `DISCORD_GUILD_ID`: optional test server ID. If omitted, commands are registered globally.
-- `DATABASE_PATH`: SQLite file path; default `./data/bot.sqlite`.
-
-Never commit `.env` or share bot tokens. Keep secrets in the hosting provider's secret/environment-variable settings.
-
-## Build and start
-
-- Build command: `npm run build`
-- Start command: `npm start`
-- Branch: `main`
-
-The hosting service should use Node.js 26 or newer and a persistent disk for the SQLite database.
-
-## Database persistence
-
-SQLite stores role configuration separately for each server. In production, point `DATABASE_PATH` to a persistent disk/volume. An ephemeral filesystem can lose the database during redeploys or restarts.
-
-## Project notes
-
-See [Project Overview](docs/PROJECT_OVERVIEW.md) and [Role Setup](docs/ROLE_SETUP.md) for the agreed behavior and architecture boundaries.
+Optional `DISCORD_GUILD_ID` registers slash commands to one test server; leave it empty for global registration.
