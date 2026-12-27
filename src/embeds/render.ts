@@ -289,18 +289,6 @@ export function renderEmbedContainer(
     footerParts.push(data.footer.text);
   }
 
-  if (data.timestamp) {
-    const timestamp = Math.floor(
-      new Date(data.timestamp).getTime() / 1000,
-    );
-
-    if (Number.isFinite(timestamp)) {
-      footerParts.push(
-        `<t:${timestamp}:F>`,
-      );
-    }
-  }
-
   if (footerParts.length > 0) {
     const footerDisplay =
       new TextDisplayBuilder().setContent(
