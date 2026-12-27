@@ -7,10 +7,8 @@ import { getLocalizedCommandRemainder } from "../i18n/command-names.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { localizeModerationText } from "../i18n/moderation.ts";
 import { addWarning, getWarningCount, getWarningRecords, getRecentWarnings, initializeWarningStore } from "./store.ts";
+import { MAX_WARNINGS, WARNING_TIMEOUT_MS, getWarningAction } from "./policy.ts";
 
-const MAX_WARNINGS = 9;
-const WARNINGS_PER_TIMEOUT = 3;
-const TIMEOUT_DURATION_MS = 30 * 60 * 1000;
 
 async function reply(message: Message, content: string) {
   const language = await getGuildTextLanguage(message.guild!.id);
@@ -107,11 +105,12 @@ async function handleWarn(message: Message) {
 
   const count = await addWarning(message.guild.id, target.id, message.author.id, reason);
   let action: string | undefined;
-  if (count === MAX_WARNINGS) {
+  const warningAction = getWarningAction(count);
+  if (warningAction === "ban") {
     await target.ban({ reason: "Reached nine cumulative warnings within the four-day warning window." });
     action = "ban";
-  } else if (count > 0 && count % WARNINGS_PER_TIMEOUT === 0) {
-    await target.timeout(TIMEOUT_DURATION_MS, `Reached ${count} cumulative warnings`);
+  } else if (warningAction === "timeout") {
+    await target.timeout(WARNING_TIMEOUT_MS, `Reached ${count} cumulative warnings`);
     action = "timeout";
   }
 
