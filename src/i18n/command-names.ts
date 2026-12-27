@@ -75,7 +75,7 @@ const EXTRA_COMMAND_ALIASES: Partial<Record<CommandAliasKey, Record<GuildLanguag
   timeout: { ar: ["تايم اوت"], en: ["timeout"] },
   removeWarn: { ar: ["إزالة تحذير", "ازالة تحذير"], en: ["unwarn", "remove-warn"] },
   removeTimeout: { ar: ["إزالة تايم", "ازالة تايم"], en: ["untimeout", "remove-timeout"] },
-  warn: { ar: ["تحذير"], en: ["warning"] },
+  warn: { ar: ["تحذير"], en: ["warning"] },\n  warns: { ar: ["تحذيرات", "سجل التحذيرات"], en: ["warnings"] },\n  lastWarnings: { ar: ["آخر التحذيرات", "اخر 10 تحذيرات"], en: ["last warnings", "last-w"] },
   ban: { ar: ["حظر"], en: [] },
   unban: { ar: ["إلغاء بان", "الغاء بان"], en: ["pardon"] },
 };
