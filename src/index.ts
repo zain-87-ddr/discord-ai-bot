@@ -1,6 +1,8 @@
 import "dotenv/config";
-import { Client, Events, GatewayIntentBits } from "discord.js";
+import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
+import { handleRoleSetupInteraction } from "./commands/role-setup.js";
 import { getConversationRequest } from "./discord/message-intake.js";
+import { RoleConfigStore } from "./storage/role-config-store.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
 
@@ -9,6 +11,8 @@ if (!token) {
     "DISCORD_TOKEN is missing. Add it to your local .env file or hosting environment.",
   );
 }
+
+const roleConfigStore = new RoleConfigStore();
 
 const client = new Client({
   intents: [
@@ -20,6 +24,23 @@ const client = new Client({
 
 client.once(Events.ClientReady, (readyClient) => {
   console.info(`Logged in as ${readyClient.user.tag}`);
+});
+
+client.on(Events.InteractionCreate, async (interaction) => {
+  try {
+    await handleRoleSetupInteraction(interaction, roleConfigStore);
+  } catch (error) {
+    console.error("Failed to process interaction:", error);
+
+    if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
+      await interaction.reply({
+        content: "حصل خطأ أثناء تنفيذ الأمر. حاول مرة تانية.",
+        flags: MessageFlags.Ephemeral,
+      }).catch((replyError: unknown) => {
+        console.error("Failed to send interaction error response:", replyError);
+      });
+    }
+  }
 });
 
 client.on(Events.MessageCreate, async (message) => {
@@ -36,7 +57,7 @@ client.on(Events.MessageCreate, async (message) => {
       return;
     }
 
-    // The AI provider and response delivery are added in the next implementation step.
+    // AI replies remain disabled until a provider is selected and approved.
     console.info("AI conversation request received:", {
       guildId: message.guildId,
       channelId: message.channelId,
@@ -57,5 +78,6 @@ try {
   await client.login(token);
 } catch (error) {
   console.error("Failed to log in to Discord:", error);
+  roleConfigStore.close();
   process.exitCode = 1;
 }
