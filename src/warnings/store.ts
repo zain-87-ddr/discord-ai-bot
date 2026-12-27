@@ -20,6 +20,12 @@ let storePromise: Promise<WarningStore> | undefined;
 let operationQueue = Promise.resolve();
 let storeNeedsPersistence = false;
 let expirationTimer: NodeJS.Timeout | undefined;
+let warningResetNotifier: ((guildId: string, memberId: string) => Promise<void>) | undefined;
+const pendingWarningResetNotifications = new Set<string>();
+
+export function setWarningResetNotifier(notifier: (guildId: string, memberId: string) => Promise<void>) {
+  warningResetNotifier = notifier;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -75,13 +81,14 @@ async function getStore() {
 // Historical records remain available to the warns and last w commands.
 function removeExpiredWarnings(store: WarningStore, now: number) {
   let changed = false;
-  for (const guild of Object.values(store)) {
-    for (const warnings of Object.values(guild)) {
+  for (const [guildId, guild] of Object.entries(store)) {
+    for (const [memberId, warnings] of Object.entries(guild)) {
       const active = warnings.filter((warning) => warning.status === "active");
       if (!active.length) continue;
       const latest = active.reduce((value, warning) => Math.max(value, warning.issuedAt), 0);
       if (latest + WARNING_DURATION_MS <= now) {
         for (const warning of active) warning.status = "expired";
+        pendingWarningResetNotifications.add(`${guildId}:${memberId}`);
         changed = true;
       }
     }
@@ -124,6 +131,20 @@ function updateStore<T>(updater: (store: WarningStore, now: number) => StoreUpda
       await persistStore(store);
       storeNeedsPersistence = false;
     }
+    if (warningResetNotifier && pendingWarningResetNotifications.size) {
+      const notifications = [...pendingWarningResetNotifications];
+      pendingWarningResetNotifications.clear();
+      for (const key of notifications) {
+        const separator = key.indexOf(":");
+        const guildId = key.slice(0, separator);
+        const memberId = key.slice(separator + 1);
+        const activeCount = store[guildId]?.[memberId]?.filter((warning) => warning.status === "active").length ?? 0;
+        if (activeCount === 0) {
+          try { await warningResetNotifier(guildId, memberId); }
+          catch (error) { console.error("Warning reset notification failed:", error); }
+        }
+      }
+    }
     scheduleNextExpiration(store);
     return update.result;
   });
@@ -155,7 +176,9 @@ export function removeWarning(guildId: string, memberId: string) {
     const index = warnings.findLastIndex((warning) => warning.status === "active");
     if (index < 0) return { result: 0, changed };
     warnings[index].status = "removed";
-    return { result: warnings.filter((warning) => warning.status === "active").length, changed: true };
+    const remaining = warnings.filter((warning) => warning.status === "active").length;
+    if (remaining === 0) pendingWarningResetNotifications.add(`${guildId}:${memberId}`);
+    return { result: remaining, changed: true };
   });
 }
 
@@ -197,6 +220,7 @@ export function resetWarnings(guildId: string, memberId: string) {
         didClear = true;
       }
     }
+    if (didClear) pendingWarningResetNotifications.add(`${guildId}:${memberId}`);
     return { result: undefined, changed: changed || didClear };
   });
 }
