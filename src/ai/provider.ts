@@ -5,7 +5,8 @@ export type AIMessage = {
 
 export type AIReplyInput = {
   messages: AIMessage[];
-  language: "ar" | "en" | "auto";\n  context?: string;
+  language: "ar" | "en" | "auto";
+  context?: string;
 };
 
 export type ServerPlanRole = { name: string; color?: string };
