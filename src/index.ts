@@ -13,6 +13,7 @@ import { handleAIActionRequest } from "./ai/action-agent.js";
 import { ConversationContextStore } from "./ai/conversation-context.js";
 import { createCloudflareAIProvider } from "./ai/cloudflare-provider.js";
 import { RoleConfigStore } from "./storage/role-config-store.js";
+import { resolveAdminTier } from "./permissions/role-access.js";
 import { createServerPlanPreview, handleServerPlanInteraction, isServerManagementRequest } from "./discord/server-manager.js";
 import { createTournamentArchivePreview, handleTournamentArchiveInteraction, isTournamentArchiveRequest } from "./discord/tournament-archive.js";
 import { createTournamentDeletePreview, handleTournamentDeleteInteraction, isTournamentDeleteRequest } from "./discord/tournament-delete.js";
@@ -171,7 +172,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (await handleTournamentInteraction(interaction, tournamentStore, client)) return;
     if (interaction.isButton() && await handleTournamentDeleteInteraction(interaction)) return;
     if (interaction.isButton() && await handleTournamentArchiveInteraction(interaction)) return;
-    if (interaction.isButton() && await handleServerPlanInteraction(interaction)) return;
+    if (interaction.isButton() && await handleServerPlanInteraction(interaction, roleConfigStore)) return;
     if (interaction.isChatInputCommand() && await handlePingInteraction(interaction)) return;
     if (interaction.isChatInputCommand() && await handleModerationInteraction(interaction)) return;
     if (interaction.isChatInputCommand()) {
@@ -216,14 +217,16 @@ client.on(Events.MessageCreate, async (message) => {
       return;
     }
     if (isServerManagementRequest(request.prompt)) {
-      if (!message.member?.permissions.has(PermissionFlagsBits.Administrator)) {
-        await message.reply({ content: "إنشاء القنوات والرولات وتعديل تنظيم السيرفر متاح لمديري السيرفر فقط.", allowedMentions: { repliedUser: false } });
+      if (!message.member || resolveAdminTier(message.member, roleConfigStore) !== "upper" ||
+          !message.member.permissions.has(PermissionFlagsBits.ManageRoles) ||
+          !message.member.permissions.has(PermissionFlagsBits.ManageChannels)) {
+        await message.reply({ content: "تجهيز السيرفر وإنشاء الرولات والقنوات متاح للإدارة العليا فقط، مع صلاحيات Manage Roles وManage Channels في Discord.", allowedMentions: { repliedUser: false } });
         return;
       }
       await createServerPlanPreview(message, aiProvider, request.prompt);
       return;
     }
-    if (await handleAIActionRequest(message, aiProvider, request.prompt)) return;
+    if (await handleAIActionRequest(message, aiProvider, request.prompt, roleConfigStore)) return;
     await handleConversationRequest(request, { provider: aiProvider, contextStore: conversationContextStore });
   } catch (error) {
     console.error("Failed to process incoming message:", error);
