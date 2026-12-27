@@ -44,7 +44,15 @@ export async function getConversationRequest(
   const hasImageAttachment = [...message.attachments.values()].some((attachment) => {
     const contentType = attachment.contentType?.toLowerCase() ?? "";
     const name = attachment.name?.toLowerCase() ?? "";
-    return contentType.startsWith("image/") || /\\.(png|jpe?g|webp|gif|avif)$/u.test(name);
+    let urlPath = "";
+    try {
+      urlPath = new URL(attachment.url).pathname.toLowerCase();
+    } catch {
+      // Discord normally supplies an absolute attachment URL.
+    }
+    return contentType.startsWith("image/") ||
+      /\\.(png|jpe?g|webp|gif|avif)$/u.test(name) ||
+      /\\.(png|jpe?g|webp|gif|avif)$/u.test(urlPath);
   });
 
   if (!prompt && !hasImageAttachment) {
