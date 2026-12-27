@@ -16,6 +16,14 @@ export const COMMAND_ALIASES = {
     ar: "ورن",
     en: "warn",
   },
+  warns: {
+    ar: "التحذيرات",
+    en: "warns",
+  },
+  lastWarnings: {
+    ar: "اخر التحذيرات",
+    en: "last w",
+  },
   timeout: {
     ar: "تايم",
     en: "t",
@@ -75,7 +83,9 @@ const EXTRA_COMMAND_ALIASES: Partial<Record<CommandAliasKey, Record<GuildLanguag
   timeout: { ar: ["تايم اوت"], en: ["timeout"] },
   removeWarn: { ar: ["إزالة تحذير", "ازالة تحذير"], en: ["unwarn", "remove-warn"] },
   removeTimeout: { ar: ["إزالة تايم", "ازالة تايم"], en: ["untimeout", "remove-timeout"] },
-  warn: { ar: ["تحذير"], en: ["warning"] },\n  warns: { ar: ["تحذيرات", "سجل التحذيرات"], en: ["warnings"] },\n  lastWarnings: { ar: ["آخر التحذيرات", "اخر 10 تحذيرات"], en: ["last warnings", "last-w"] },
+  warn: { ar: ["تحذير"], en: ["warning"] },
+  warns: { ar: ["تحذيرات", "سجل التحذيرات"], en: ["warnings"] },
+  lastWarnings: { ar: ["آخر التحذيرات", "اخر 10 تحذيرات"], en: ["last warnings", "last-w"] },
   ban: { ar: ["حظر"], en: [] },
   unban: { ar: ["إلغاء بان", "الغاء بان"], en: ["pardon"] },
 };
