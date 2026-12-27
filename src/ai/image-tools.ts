@@ -12,10 +12,16 @@ const EDIT_MODEL = "black-forest-labs/flux-3.1-image";
 type CloudflareEnvelope = {
   success?: boolean;
   errors?: Array<{ message?: string }>;
+  answer?: string;
+  caption?: string;
+  response?: string;
+  description?: string;
   result?: {
     image?: string;
     answer?: string;
+    caption?: string;
     response?: string;
+    description?: string;
     state?: string;
   };
 };
@@ -195,6 +201,20 @@ async function generateImage(accountId: string, apiToken: string, prompt: string
   return imagePayloadFromBytes(Buffer.from(base64, "base64"));
 }
 
+function visionText(result: CloudflareEnvelope): string {
+  const candidates = [
+    result.result?.answer,
+    result.answer,
+    result.result?.response,
+    result.response,
+    result.result?.caption,
+    result.caption,
+    result.result?.description,
+    result.description,
+  ];
+  return candidates.find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim() ?? "";
+}
+
 async function understandImage(accountId: string, apiToken: string, image: ImagePayload, question: string): Promise<string> {
   const dataUri = `data:${image.contentType};base64,${image.bytes.toString("base64")}`;
   const result = await cloudflareJson(accountId, apiToken, VISION_MODEL, {
@@ -205,9 +225,25 @@ async function understandImage(accountId: string, apiToken: string, image: Image
     max_tokens: 900,
     temperature: 0.2,
   });
-  const answer = result.result?.answer?.trim();
-  if (!answer) throw new Error("نموذج فهم الصور لم يرجع إجابة.");
-  return answer;
+  const answer = visionText(result);
+  if (answer) return answer;
+
+  // Cloudflare's model contract also exposes a dedicated caption task. Use it
+  // as a safe fallback when query succeeds but returns no answer field.
+  const caption = await cloudflareJson(accountId, apiToken, VISION_MODEL, {
+    task: "caption",
+    image: dataUri,
+    caption_length: "normal",
+    max_tokens: 512,
+    reasoning: false,
+  });
+  const description = visionText(caption);
+  if (description) return description;
+
+  const resultKeys = Object.keys(result.result ?? {}).join(", ") || "none";
+  const captionKeys = Object.keys(caption.result ?? {}).join(", ") || "none";
+  console.error("Moondream returned no text. Query result keys:", resultKeys, "caption result keys:", captionKeys);
+  throw new Error("نموذج فهم الصور لم يرجع وصفًا. راجع سجل Cloudflare لمعرفة حقول الاستجابة.");
 }
 
 async function editImage(
