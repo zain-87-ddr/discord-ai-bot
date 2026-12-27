@@ -355,8 +355,9 @@ export function applyEmbedStyle(
 
   const preserveVariables = (value: string): string => {
     const entries = Object.entries(resolvedVariables)
-      .filter((entry): entry is [string, string | number] =>
-        entry[1] !== undefined && entry[1] !== null && String(entry[1]).length > 0
+      .filter(([key, value]) =>
+        key !== "title" && key !== "action" &&
+        value !== undefined && value !== null && String(value).length > 0
       )
       .sort((a, b) => String(b[1]).length - String(a[1]).length);
     let result = value;
