@@ -1,7 +1,7 @@
 import { EmbedBuilder, type Guild, type User } from "discord.js";
 
 export type ModerationNotice =
-  | { kind: "warn"; reason: string; count: number }
+  | { kind: "warn"; reason: string; count: number; timeoutApplied?: boolean }
   | { kind: "timeout"; reason: string; duration: string; count?: number }
   | { kind: "ban"; reason: string; count?: number }
   | { kind: "warnings_reset" };
@@ -14,7 +14,7 @@ export async function sendModerationNotice(
 ): Promise<boolean> {
   const isArabic = language === "ar";
   const title = notice.kind === "warn"
-    ? (isArabic ? "⚠️ تم تحذيرك في السيرفر" : "⚠️ You received a server warning")
+    ? (notice.kind === "warn" && notice.timeoutApplied ? (isArabic ? "⏱️ تحذير مع تطبيق Timeout" : "⏱️ Warning and timeout applied") : (isArabic ? "⚠️ تم تحذيرك في السيرفر" : "⚠️ You received a server warning"))
     : notice.kind === "timeout"
       ? (isArabic ? "⏱️ تم تطبيق Timeout عليك" : "⏱️ You were timed out")
       : notice.kind === "ban"
@@ -31,6 +31,7 @@ export async function sendModerationNotice(
     embed.addFields(
       { name: isArabic ? "السبب" : "Reason", value: notice.reason.slice(0, 900) || (isArabic ? "لم يتم تحديد سبب" : "No reason provided") },
       { name: isArabic ? "عدد التحذيرات الحالية" : "Current warning count", value: `${notice.count}/9`, inline: true },
+      ...(notice.timeoutApplied ? [{ name: isArabic ? "الإجراء" : "Action", value: isArabic ? "تم تطبيق Timeout لمدة 30 دقيقة." : "A 30-minute timeout was applied." }] : []),
     );
   } else if (notice.kind === "timeout") {
     embed.addFields(
