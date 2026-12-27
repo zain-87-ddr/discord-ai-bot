@@ -41,7 +41,7 @@ export async function getConversationRequest(
     .replace(/\s+dm\s*$/i, "")
     .trim();
 
-  const hasImageAttachment = [...message.attachments.values()].some((attachment) => {
+  const hasImageAttachment = [...(message.attachments?.values?.() ?? [])].some((attachment) => {
     const contentType = attachment.contentType?.toLowerCase() ?? "";
     const name = attachment.name?.toLowerCase() ?? "";
     let urlPath = "";
