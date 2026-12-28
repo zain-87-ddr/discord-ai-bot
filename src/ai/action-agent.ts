@@ -19,7 +19,18 @@ function normalize(value: string): string {
 /** Avoid a second model request for ordinary questions and coding chats. */
 export function isPotentialAIActionRequest(prompt: string): boolean {
   const text = normalize(prompt);
-  return /(?:^|\s)(?:اقفل|افتح|اقفللي|افتحلي|امنع|اسمح|غير|غيّر|بدل|بدّل|عدل|عدّل|اعمل|اعملي|انشئ|أنشئ|ضيف|اضف|احذف|امسح|شيل|ادي|اسحب|حذر|حذّر|انذر|ابند|بند|اطرد|تايم اوت|timeout|ban|unban|warn|unwarn|kick|nickname|rename|create|delete|remove|add|give|lock|unlock|say|ظبط|خلّي|خلي|حدد|عيّن|انشر|ابعت|اكتب|نظم|رتب|configure|set|publish|post|write)(?:\s|$)|(?:رول|رولات|رتبة|رتب|قناة|قنوات|روم|رومات|تصنيف|تصنيفات|كاتيجوري|عضو|العضو|شخص|مستخدم|السيرفر|اوتو رول|autorole|server|channel|category|categories|role|member|user)(?:\s|$)/iu.test(text);
+  if (!text) return false;
+
+  // Questions asking for information or instructions must stay in the normal AI chat.
+  if (/^(?:how|what|why|when|where|who|which|explain|tell me|describe|can i|هل|ازاي|إزاي|كيف|ليه|لماذا|ما هو|ما هي|اشرح|قولي|قول لي|عايز افهم|عايز اعرف)\b?/iu.test(text)) {
+    return false;
+  }
+
+  // Only an explicit command at the beginning counts as an action request.
+  // Mentioning a server object (role/channel/member) by itself is not an action.
+  const englishCommand = /^(?:(?:please|can you|could you)\s+)?(?:add|remove|give|take|create|delete|ban|unban|kick|warn|unwarn|timeout|untimeout|lock|unlock|rename|set|change|edit|clear|reset|publish|post|send)\b(?:\s|$)/iu;
+  const arabicCommand = /^(?:(?:من فضلك|لو سمحت|ممكن)\s+)?(?:اقفل|افتح|اقفللي|افتحلي|امنع|اسمح|غير|غيّر|بدل|بدّل|عدل|عدّل|اعمل|اعملي|انشئ|أنشئ|ضيف|اضف|احذف|امسح|شيل|ادي|اسحب|حذر|حذّر|انذر|ابند|بند|اطرد|ظبط|خلّي|خلي|حدد|عيّن|انشر|ابعت|اكتب|نظم|رتب|امسح|صفّر)\b/iu;
+  return englishCommand.test(text) || arabicCommand.test(text);
 }
 
 
