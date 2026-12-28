@@ -15,7 +15,8 @@ type WarningStore = Record<string, Record<string, StoredWarning[]>>;
 type StoreUpdate<T> = { result: T; changed: boolean };
 
 export const WARNING_DURATION_MS = WARNING_WINDOW_MS;
-const dataPath = join(dirname(fileURLToPath(import.meta.url)), "../../data/warnings.json");
+const legacyDataPath = join(dirname(fileURLToPath(import.meta.url)), "../../data/warnings.json");
+const dataPath = join(process.env.BOT_DATA_DIR || "/data/storage", "warnings.json");
 let storePromise: Promise<WarningStore> | undefined;
 let operationQueue = Promise.resolve();
 let storeNeedsPersistence = false;
@@ -33,7 +34,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 async function loadStore(): Promise<WarningStore> {
   try {
-    const raw = await readFile(dataPath, "utf8");
+    const raw = await readFile(dataPath, "utf8").catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return readFile(legacyDataPath, "utf8");
+    });
     // Older builds accidentally wrote the two literal characters "\n" after the JSON document.
     // Remove only that known trailing artifact; leave any other corruption visible instead of discarding data.
     const normalized = raw.replace(/\\n\s*$/u, "");
