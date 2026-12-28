@@ -10,6 +10,7 @@ import {
 } from "./settings/guild-settings.js";
 import { ChannelType, PermissionFlagsBits } from "discord.js";
 import { configureAutoRole } from "./autorole/autorole.js";
+import { getProtectionSettings, setProtectionSettings, type ProtectionSettings } from "./automod/protection-store.js";
 import { getTicketGuildConfig, setTicketGuildConfig } from "./tickets/ticket-store.js";
 import { sendConfiguredTicketPanel } from "./tickets/ticket-panel-flow.js";
 import { getEmbedStyle, saveEmbedStyle, type EmbedTemplate, type EmbedStyle } from "./embeds/store.js";
@@ -55,7 +56,7 @@ export function startDashboardApi(client: Client): void {
       return;
     }
 
-    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config|resources|tickets|embeds)$/);
+    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config|resources|tickets|embeds|protection)$/);
     if (!match) {
       send(response, 404, { error: "Not found." });
       return;
@@ -226,6 +227,29 @@ export function startDashboardApi(client: Client): void {
           }
           const saved = await setDashboardConfig(guildId, config as Record<string, string | boolean>);
           send(response, 200, { ok: true, config: saved });
+          return;
+        }
+        send(response, 405, { error: "Method not allowed." });
+        return;
+      }
+      if (resource === "protection") {
+        if (request.method === "GET") {
+          send(response, 200, { settings: await getProtectionSettings(guildId) });
+          return;
+        }
+        if (request.method === "PUT") {
+          const body = await readBody(request) as Record<string, unknown>;
+          const allowedKeys = new Set(["antiSpam", "antiLink", "antiMassMention", "antiNuke"]);
+          if (
+            Object.keys(body).length === 0 ||
+            Object.keys(body).some(key => !allowedKeys.has(key)) ||
+            Object.values(body).some(value => typeof value !== "boolean")
+          ) {
+            send(response, 400, { error: "Provide one or more valid protection switches." });
+            return;
+          }
+          const settings = await setProtectionSettings(guildId, body as Partial<ProtectionSettings>);
+          send(response, 200, { ok: true, settings });
           return;
         }
         send(response, 405, { error: "Method not allowed." });
