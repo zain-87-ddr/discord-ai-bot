@@ -6,7 +6,7 @@ import { sendAutoModLog } from "../logs/index.ts";
 function normalize(value: string) {
   return value.normalize("NFKC").toLocaleLowerCase();
 }
-function matchesWord(content: string, word: string) {
+export function matchesWord(content: string, word: string) {
   const normalizedWord = normalize(word);
   const normalizedContent = normalize(content);
   if (!normalizedWord) return false;
