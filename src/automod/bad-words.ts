@@ -14,7 +14,7 @@ export function matchesWord(content: string, word: string) {
   return new RegExp("(^|[^\\p{L}\\p{N}_])" + escaped + "($|[^\\p{L}\\p{N}_])", "u").test(normalizedContent);
 }
 async function handleBadWords(message: Message) {
-  if (!message.guild || message.author.bot || !message.content) return;
+  if (!message.guild || message.channel.isDMBased() || message.author.bot || !message.content) return;
   const member = message.member ?? await message.guild.members.fetch(message.author.id).catch(() => null);
   if (!member) return;
   const config = await getBadWordsConfig(message.guild.id);
