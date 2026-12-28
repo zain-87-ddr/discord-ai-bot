@@ -1,4 +1,5 @@
 import { AuditLogEvent, Events, PermissionFlagsBits, type Client, type Guild, type GuildMember } from "discord.js";
+import { isProtectionEnabled } from "../automod/protection-store.js";
 
 const WINDOW_MS = 10_000;
 const BAN_WINDOW_MS = 3 * 60_000;
@@ -107,6 +108,7 @@ async function containExecutor(guild: Guild, executorId: string, reason: string)
 export function registerAntiNuke(client: Client): void {
   client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
     try {
+      if (!await isProtectionEnabled(guild.id, "antiNuke")) return;
       const executorId = entry.executorId;
       if (!executorId) return;
 
