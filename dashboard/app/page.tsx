@@ -243,18 +243,33 @@ export default function Home() {
     const targetServer = selectedServer;
     const snapshot = { ...settings };
     try {
-      const response = await fetch(`/api/bot/guilds/${targetServer}/dashboard-config`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config: snapshot }),
+      const saveResponse = await fetch(`/api/bot/guilds/${targetServer}/dashboard-config`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config: snapshot }),
         cache: "no-store",
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not save settings.");
-      if (!data.config || typeof data.config !== "object") throw new Error("The server did not confirm the saved settings.");
-      if (selectedServer === targetServer) setSavedSettings(data.config);
-      showToast("All changes saved for this server.");
+      const saveData = await saveResponse.json();
+      if (!saveResponse.ok) throw new Error(saveData.error || "Could not save settings.");
+
+      // Verify the persisted value through a fresh server read before showing success.
+      const verifyResponse = await fetch(`/api/bot/guilds/${targetServer}/dashboard-config`, {
+        method: "GET",
+        cache: "no-store",
+      });
+      const verifyData = await verifyResponse.json();
+      if (!verifyResponse.ok) throw new Error(verifyData.error || "Could not verify saved settings.");
+      if (!verifyData.config || JSON.stringify(verifyData.config) !== JSON.stringify(snapshot)) {
+        throw new Error("The server did not return the saved settings. Changes were not confirmed.");
+      }
+
+      if (selectedServer === targetServer) setSavedSettings(verifyData.config);
+      showToast("Changes saved and verified for this server.");
     } catch (reason) {
       showToast(reason instanceof Error ? reason.message : "Could not save settings.");
-    } finally { setSavingAll(false); }
+    } finally {
+      setSavingAll(false);
+    }
   }
 
   function Overview() {
