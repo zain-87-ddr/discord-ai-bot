@@ -112,6 +112,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [active, setActive] = useState<Section>("Overview");
+  const [activeSectionReady, setActiveSectionReady] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [serverOpen, setServerOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
@@ -172,6 +173,20 @@ export default function Home() {
     const saved = window.localStorage.getItem("controlhub-language");
     if (saved === "ar" || saved === "en") setLanguage(saved);
   }, []);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("controlhub-active-section");
+    if (saved && nav.some(item => item.label === saved)) {
+      setActive(saved as Section);
+    }
+    setActiveSectionReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (activeSectionReady) {
+      window.localStorage.setItem("controlhub-active-section", active);
+    }
+  }, [active, activeSectionReady]);
 
   useEffect(() => {
     document.documentElement.lang = language === "ar" ? "ar" : "en";
