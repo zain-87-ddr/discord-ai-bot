@@ -11,6 +11,7 @@ import { ALLOWED_LINK_DOMAINS } from "./allowed-domains.js";
 import { sendAutoModLog } from "../logs/index.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
+import { isProtectionEnabled } from "./protection-store.js";
 
 const LINK_PATTERN = /https?:\/\/[^\s<>()]+/gi;
 
@@ -93,13 +94,9 @@ async function createLinkEmbed(message: Message) {
 }
 
 async function handleLink(message: Message) {
-  if (
-    !message.guild ||
-    message.author.bot ||
-    !hasBlockedLink(message.content)
-  ) {
-    return;
-  }
+  if (!message.guild || message.author.bot) return;
+  if (!await isProtectionEnabled(message.guild.id, "antiLink")) return;
+  if (!hasBlockedLink(message.content)) return;
 
   const language = await getGuildTextLanguage(message.guild.id);
   const botMember =
