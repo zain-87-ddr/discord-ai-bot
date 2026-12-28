@@ -11,7 +11,7 @@ async function proxy(request: Request, context: Context) {
   if (!session) return NextResponse.json({ error: "Sign in with Discord first." }, { status: 401 });
 
   const { guildId } = await context.params;
-  if (!/^\d{17,20}$/.test(guildId)) {
+  if (!/^\\d{17,20}$/.test(guildId)) {
     return NextResponse.json({ error: "Invalid server ID." }, { status: 400 });
   }
 
@@ -35,15 +35,21 @@ async function proxy(request: Request, context: Context) {
       return NextResponse.json({ error: "Bot API connection is not configured on the dashboard host." }, { status: 503 });
     }
 
+    const target = new URL(`/api/guilds/${guildId}/embeds`, baseUrl);
+    if (request.method === "GET") {
+      const template = new URL(request.url).searchParams.get("template");
+      if (template) target.searchParams.set("template", template);
+    }
+
     const init: RequestInit = {
       method: request.method,
       headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
     };
-    if (request.method === "PATCH") init.body = await request.text();
+    if (request.method === "PUT") init.body = await request.text();
 
-    const upstream = await fetch(new URL(`/api/guilds/${guildId}/embeds`, baseUrl), init);
+    const upstream = await fetch(target, init);
     const data = await upstream.json().catch(() => ({ error: "Invalid response from bot API." }));
     return NextResponse.json(data, {
       status: upstream.status,
@@ -53,15 +59,10 @@ async function proxy(request: Request, context: Context) {
     return NextResponse.json({ error: "Could not reach the bot embed API." }, { status: 502 });
   }
 }
-
 export async function GET(request: Request, context: Context) {
   return proxy(request, context);
 }
 
-export async function PATCH(request: Request, context: Context) {
-  return proxy(request, context);
-}
-
-export async function POST(request: Request, context: Context) {
+export async function PUT(request: Request, context: Context) {
   return proxy(request, context);
 }
