@@ -147,7 +147,7 @@ export function startDashboardApi(client: Client): void {
           if (!roleId) {
             await removeAutoRoleRoleId(guildId);
           } else {
-            if (!/^\\d{17,20}$/.test(roleId)) {
+            if (!/^\d{17,20}$/.test(roleId)) {
               send(response, 400, { error: "Provide a valid role ID from this server." });
               return;
             }
