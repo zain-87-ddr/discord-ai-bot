@@ -98,8 +98,10 @@ export type PublishedEmbedReference = {
 type GuildStyles = Partial<Record<EmbedTemplate, EmbedStyle>>;
 type Store = Record<string, GuildStyles>;
 
+const DATABASE_PATH = process.env.DATABASE_PATH?.trim() || "/data/storage/bot.sqlite";
+const FILE_PATH = resolve(dirname(DATABASE_PATH), "embed-settings.json");
+const PREVIOUS_FILE_PATH = resolve(process.env.BOT_DATA_DIR?.trim() || "/data/storage", "embed-settings.json");
 const LEGACY_FILE_PATH = resolve(process.cwd(), "data", "embed-settings.json");
-const FILE_PATH = resolve(process.env.BOT_DATA_DIR || "/data/storage", "embed-settings.json");
 
 function readStore(): Store {
   try {
@@ -107,7 +109,12 @@ function readStore(): Store {
     try { raw = readFileSync(FILE_PATH, "utf8"); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      raw = readFileSync(LEGACY_FILE_PATH, "utf8");
+      try {
+        raw = readFileSync(PREVIOUS_FILE_PATH, "utf8");
+      } catch (previousError) {
+        if ((previousError as NodeJS.ErrnoException).code !== "ENOENT") throw previousError;
+        raw = readFileSync(LEGACY_FILE_PATH, "utf8");
+      }
     }
     const parsed: unknown = JSON.parse(raw);
 
