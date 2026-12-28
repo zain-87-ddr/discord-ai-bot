@@ -50,7 +50,7 @@ export function startDashboardApi(client: Client): void {
       return;
     }
 
-    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config)$/);
+    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config|resources)$/);
     if (!match) {
       send(response, 404, { error: "Not found." });
       return;
@@ -64,6 +64,27 @@ export function startDashboardApi(client: Client): void {
     }
 
     try {
+      if (resource === "resources") {
+        if (request.method !== "GET") {
+          send(response, 405, { error: "Method not allowed." });
+          return;
+        }
+        const [channels, roles] = await Promise.all([
+          guild.channels.fetch(),
+          guild.roles.fetch(),
+        ]);
+        send(response, 200, {
+          channels: channels
+            .filter(channel => channel?.isTextBased() && "name" in channel)
+            .map(channel => ({ id: channel!.id, name: (channel as { name: string }).name }))
+            .sort((left, right) => left.name.localeCompare(right.name)),
+          roles: roles
+            .filter(role => role.id !== guild.id && !role.managed)
+            .map(role => ({ id: role.id, name: role.name, position: role.position }))
+            .sort((left, right) => right.position - left.position),
+        });
+        return;
+      }
       if (resource === "dashboard-config") {
         if (request.method === "GET") {
           send(response, 200, { config: await getDashboardConfig(guildId) });
