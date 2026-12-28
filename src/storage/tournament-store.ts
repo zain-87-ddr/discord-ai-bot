@@ -27,7 +27,7 @@ export type TournamentApplication = {
 export class TournamentStore {
   private readonly db: DatabaseSync;
 
-  constructor(databasePath = process.env.DATABASE_PATH?.trim() || "./data/bot.sqlite") {
+  constructor(databasePath = process.env.DATABASE_PATH?.trim() || resolve(process.env.BOT_DATA_DIR || "/data/storage", "bot.sqlite")) {
     const path = databasePath === ":memory:" ? databasePath : resolve(databasePath);
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
