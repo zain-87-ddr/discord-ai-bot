@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { timingSafeEqual } from "node:crypto";
 import type { Client } from "discord.js";
 import { getBadWordsConfig, setBadWordsConfig } from "./automod/bad-words-store.js";
+import { getDashboardConfig, setDashboardConfig } from "./settings/dashboard-config-store.js";
 import {
   getGuildSettings,
   setWelcomeSystemConfig,
@@ -49,7 +50,7 @@ export function startDashboardApi(client: Client): void {
       return;
     }
 
-    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words)$/);
+    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config)$/);
     if (!match) {
       send(response, 404, { error: "Not found." });
       return;
@@ -63,6 +64,29 @@ export function startDashboardApi(client: Client): void {
     }
 
     try {
+      if (resource === "dashboard-config") {
+        if (request.method === "GET") {
+          send(response, 200, { config: await getDashboardConfig(guildId) });
+          return;
+        }
+        if (request.method === "PUT") {
+          const body = await readBody(request) as Record<string, unknown>;
+          if (!body.config || typeof body.config !== "object" || Array.isArray(body.config)) {
+            send(response, 400, { error: "config must be an object." });
+            return;
+          }
+          const config = body.config as Record<string, unknown>;
+          if (Object.keys(config).length > 100 || Object.values(config).some(value => !(typeof value === "string" || typeof value === "boolean"))) {
+            send(response, 400, { error: "Invalid dashboard settings." });
+            return;
+          }
+          const saved = await setDashboardConfig(guildId, config as Record<string, string | boolean>);
+          send(response, 200, { ok: true, config: saved });
+          return;
+        }
+        send(response, 405, { error: "Method not allowed." });
+        return;
+      }
       if (resource === "bad-words") {
         if (request.method === "GET") {
           send(response, 200, { config: await getBadWordsConfig(guildId) });
