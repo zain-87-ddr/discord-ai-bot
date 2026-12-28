@@ -8,8 +8,10 @@ import {
   setWelcomeSystemConfig,
   setGuildLanguage,
 } from "./settings/guild-settings.js";
-import { PermissionFlagsBits } from "discord.js";
+import { ChannelType, PermissionFlagsBits } from "discord.js";
 import { configureAutoRole } from "./autorole/autorole.js";
+import { getTicketGuildConfig, setTicketGuildConfig } from "./tickets/ticket-store.js";
+import { sendConfiguredTicketPanel } from "./tickets/ticket-panel-flow.js";
 
 function send(response: ServerResponse, status: number, data: unknown): void {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -52,7 +54,7 @@ export function startDashboardApi(client: Client): void {
       return;
     }
 
-    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config|resources)$/);
+    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config|resources|tickets)$/);
     if (!match) {
       send(response, 404, { error: "Not found." });
       return;
@@ -66,6 +68,69 @@ export function startDashboardApi(client: Client): void {
     }
 
     try {
+      if (resource === "tickets") {
+        const current = await getTicketGuildConfig(guildId);
+        if (request.method === "GET") {
+          send(response, 200, { config: current });
+          return;
+        }
+        if (request.method === "PATCH") {
+          const body = await readBody(request) as Record<string, unknown>;
+          const panelChannelId = String(body.panelChannelId ?? current.panelChannelId ?? "");
+          const staffRoleId = String(body.staffRoleId ?? current.staffRoleId ?? "");
+          const categoryId = String(body.categoryId ?? current.categoryId ?? "");
+          const logChannelId = String(body.logChannelId ?? current.logChannelId ?? "");
+
+          const panelChannel = panelChannelId ? await guild.channels.fetch(panelChannelId).catch(() => null) : null;
+          const staffRole = staffRoleId ? await guild.roles.fetch(staffRoleId).catch(() => null) : null;
+          if (!panelChannel || panelChannel.type !== ChannelType.GuildText) {
+            send(response, 400, { error: "Choose a valid text channel for the ticket panel." });
+            return;
+          }
+          if (!staffRole || staffRole.id === guildId || staffRole.managed) {
+            send(response, 400, { error: "Choose a valid staff role from this server." });
+            return;
+          }
+          if (categoryId) {
+            const category = await guild.channels.fetch(categoryId).catch(() => null);
+            if (!category || category.type !== ChannelType.GuildCategory) {
+              send(response, 400, { error: "Choose a valid ticket category." });
+              return;
+            }
+          }
+          if (logChannelId) {
+            const logChannel = await guild.channels.fetch(logChannelId).catch(() => null);
+            if (!logChannel || logChannel.type !== ChannelType.GuildText) {
+              send(response, 400, { error: "Choose a valid text channel for ticket logs." });
+              return;
+            }
+          }
+          const config = await setTicketGuildConfig(guildId, {
+            panelChannelId,
+            staffRoleId,
+            ...(categoryId ? { categoryId } : {}),
+            ...(logChannelId ? { logChannelId } : {}),
+          });
+          send(response, 200, { ok: true, config });
+          return;
+        }
+        if (request.method === "POST") {
+          if (!current.panelChannelId || !current.staffRoleId) {
+            send(response, 400, { error: "Save the ticket panel channel and staff role before publishing." });
+            return;
+          }
+          const channel = await guild.channels.fetch(current.panelChannelId).catch(() => null);
+          if (!channel || channel.type !== ChannelType.GuildText) {
+            send(response, 400, { error: "The saved ticket panel channel is no longer available." });
+            return;
+          }
+          const message = await sendConfiguredTicketPanel(channel);
+          send(response, 200, { ok: true, messageId: message.id, channelId: channel.id });
+          return;
+        }
+        send(response, 405, { error: "Method not allowed." });
+        return;
+      }
       if (resource === "resources") {
         if (request.method !== "GET") {
           send(response, 405, { error: "Method not allowed." });
