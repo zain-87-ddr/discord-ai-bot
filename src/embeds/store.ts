@@ -98,17 +98,18 @@ export type PublishedEmbedReference = {
 type GuildStyles = Partial<Record<EmbedTemplate, EmbedStyle>>;
 type Store = Record<string, GuildStyles>;
 
-const FILE_PATH = resolve(
-  process.cwd(),
-  "data",
-  "embed-settings.json",
-);
+const LEGACY_FILE_PATH = resolve(process.cwd(), "data", "embed-settings.json");
+const FILE_PATH = resolve(process.env.BOT_DATA_DIR || "/data/storage", "embed-settings.json");
 
 function readStore(): Store {
   try {
-    const parsed: unknown = JSON.parse(
-      readFileSync(FILE_PATH, "utf8"),
-    );
+    let raw: string;
+    try { raw = readFileSync(FILE_PATH, "utf8"); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      raw = readFileSync(LEGACY_FILE_PATH, "utf8");
+    }
+    const parsed: unknown = JSON.parse(raw);
 
     if (
       !parsed ||
@@ -421,11 +422,18 @@ export function applyEmbedStyle(
   return embed;
 }
 
-const PUBLISHED_FILE_PATH = resolve(process.cwd(), "data", "embed-published.json");
+const LEGACY_PUBLISHED_FILE_PATH = resolve(process.cwd(), "data", "embed-published.json");
+const PUBLISHED_FILE_PATH = resolve(process.env.BOT_DATA_DIR || "/data/storage", "embed-published.json");
 
 function readPublishedStore(): Record<string, PublishedEmbedReference> {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(PUBLISHED_FILE_PATH, "utf8"));
+    let raw: string;
+    try { raw = readFileSync(PUBLISHED_FILE_PATH, "utf8"); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      raw = readFileSync(LEGACY_PUBLISHED_FILE_PATH, "utf8");
+    }
+    const parsed: unknown = JSON.parse(raw);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
       ? parsed as Record<string, PublishedEmbedReference>
       : {};
