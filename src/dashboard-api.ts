@@ -49,7 +49,7 @@ export function startDashboardApi(client: Client): void {
       return;
     }
 
-    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/settings$/);
+    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words)$/);
     if (!match) {
       send(response, 404, { error: "Not found." });
       return;
@@ -63,6 +63,24 @@ export function startDashboardApi(client: Client): void {
     }
 
     try {
+      if (resource === "bad-words") {
+        if (request.method === "GET") {
+          send(response, 200, { config: await getBadWordsConfig(guildId) });
+          return;
+        }
+        if (request.method === "PUT") {
+          const body = await readBody(request) as Record<string, unknown>;
+          if (typeof body.enabled !== "boolean" || !Array.isArray(body.words) || body.words.length > 500 || !body.words.every(word => typeof word === "string" && word.trim().length > 0 && word.length <= 80)) {
+            send(response, 400, { error: "Provide enabled and up to 500 non-empty words (80 characters max each)." });
+            return;
+          }
+          const config = await setBadWordsConfig(guildId, body.enabled, body.words as string[]);
+          send(response, 200, { ok: true, config });
+          return;
+        }
+        send(response, 405, { error: "Method not allowed." });
+        return;
+      }
       if (request.method === "GET") {
         send(response, 200, { guild: { id: guild.id, name: guild.name }, settings: await getGuildSettings(guildId) });
         return;
