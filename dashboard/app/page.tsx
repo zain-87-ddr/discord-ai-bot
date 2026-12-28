@@ -117,7 +117,7 @@ export default function Home() {
   const [serverOpen, setServerOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [toast, setToast] = useState("");
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [savedSettings, setSavedSettings] = useState<Record<string, string | boolean>>({});
   const [savingAll, setSavingAll] = useState(false);
   const [settings, setSettings] = useState<Record<string, string | boolean>>({});
   const [language, setLanguage] = useState<Language>("en");
@@ -146,11 +146,12 @@ export default function Home() {
   useEffect(() => { void loadSession(); }, []);
 
   useEffect(() => {
-    if (!selectedServer) { setSettings({}); setHasUnsavedChanges(false); setBotApiStatus("offline"); return; }
+    if (!selectedServer) { setSettings({}); setSavedSettings({}); setBotApiStatus("offline"); return; }
     let cancelled = false;
-    setHasUnsavedChanges(false);
+    setSettings({});
+    setSavedSettings({});
     fetch(`/api/bot/guilds/${selectedServer}/dashboard-config`, { cache: "no-store" })
-      .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "Could not load saved settings."); if (!cancelled) setSettings(data.config ?? {}); })
+      .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "Could not load saved settings."); if (!cancelled) { setSettings(data.config ?? {}); setSavedSettings(data.config ?? {}); } })
       .catch(reason => { if (!cancelled) showToast(reason instanceof Error ? reason.message : "Could not load saved settings."); });
     return () => { cancelled = true; };
   }, [selectedServer]);
@@ -220,19 +221,25 @@ export default function Home() {
 
   function updateSetting(key: string, value: string | boolean) {
     setSettings(current => ({ ...current, [key]: value }));
-    setHasUnsavedChanges(true);
   }
+
+  const hasUnsavedChanges = Object.keys(settings).length !== Object.keys(savedSettings).length
+    || Object.keys(settings).some(key => settings[key] !== savedSettings[key]);
 
   async function saveAllSettings() {
     if (!selectedServer || savingAll) return;
     setSavingAll(true);
+    const targetServer = selectedServer;
+    const snapshot = { ...settings };
     try {
-      const response = await fetch(`/api/bot/guilds/${selectedServer}/dashboard-config`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config: settings }),
+      const response = await fetch(`/api/bot/guilds/${targetServer}/dashboard-config`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config: snapshot }),
+        cache: "no-store",
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save settings.");
-      setHasUnsavedChanges(false);
+      if (!data.config || typeof data.config !== "object") throw new Error("The server did not confirm the saved settings.");
+      if (selectedServer === targetServer) setSavedSettings(data.config);
       showToast("All changes saved for this server.");
     } catch (reason) {
       showToast(reason instanceof Error ? reason.message : "Could not save settings.");
@@ -295,7 +302,7 @@ export default function Home() {
       <header className="topbar"><div className="topbar-left"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="crumbs"><span>Workspace</span><i>/</i><strong>{active}</strong></div></div><div className="topbar-right"><button className="language-switch" onClick={toggleLanguage} title="Change language"><Languages size={15}/><span>{language === "en" ? "العربية" : "English"}</span></button><span className="connection-indicator"><i/>{user?"DISCORD CONNECTED":"NOT CONNECTED"}</span><button className="top-icon" onClick={()=>void loadSession()} title="Refresh"><RefreshCw size={16}/></button><div className="account-wrap"><button className="account-trigger" onClick={()=>setAccountOpen(v=>!v)} aria-expanded={accountOpen}>{avatarUrl?<img src={avatarUrl} alt="Discord avatar"/>:<span className="avatar-fallback"><UserRound size={17}/></span>}<span className="account-name">{user?.global_name||user?.username||"Account"}</span><ChevronDown size={14}/></button>{accountOpen&&<div className="account-menu"><div className="account-menu-head">{avatarUrl?<img src={avatarUrl} alt=""/>:<span className="avatar-fallback"><UserRound size={17}/></span>}<div><strong>{user?.global_name||user?.username||"Guest"}</strong><small>{user? `@${user.username}`:"Not connected"}</small></div></div><div className="account-menu-divider"/><button onClick={()=>{setActive("Bot settings");setAccountOpen(false);}}><UserRound size={15}/> Account & preferences</button><button onClick={()=>{setActive("Bot settings");setAccountOpen(false);}}><Settings2 size={15}/> Dashboard settings</button>{user?<button className="signout-menu" onClick={()=>void logout()}><LogOut size={15}/> Sign out</button>:<a href="/api/auth/discord"><Plus size={15}/> Connect Discord</a>}</div>}</div></div></header>
       <div className="content-wrap">
         {error&&<div className="error-banner">{error}</div>}
-        {hasUnsavedChanges && active !== "Overview" && <div className="unsaved-bar"><span>You have unsaved changes in this section.</span><button type="button" className="save-button" onClick={() => void saveAllSettings()} disabled={savingAll}>{savingAll ? "Saving…" : "Save changes"} <Check size={15}/></button></div>}
+        {hasUnsavedChanges && active !== "Overview" && <div className="unsaved-bar"><button type="button" className={`save-glass-button ${savingAll ? "is-saving" : ""}`} onClick={() => void saveAllSettings()} disabled={savingAll} aria-label={savingAll ? "Saving changes" : "Save changes"} title={savingAll ? "Saving…" : "Save changes"}>{savingAll ? <RefreshCw size={15}/> : <Check size={16}/>}<span>{savingAll ? "Saving" : "Save"}</span></button></div>}
         <SettingContext.Provider value={{ values: settings, setValue: updateSetting }}>
           {active==="Overview"?<Overview/>:<ModuleContent/>}
         </SettingContext.Provider>
