@@ -2,7 +2,9 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 export type DashboardConfig = Record<string, string | boolean>;
-const filePath = join(process.env.BOT_DATA_DIR || "/data/storage", "dashboard-config.json");
+const databasePath = process.env.DATABASE_PATH?.trim() || "/data/storage/bot.sqlite";
+const storageDirectory = process.env.BOT_DATA_DIR?.trim() || dirname(databasePath);
+const filePath = join(storageDirectory, "dashboard-config.json");
 const legacyFilePath = join(process.cwd(), "data/dashboard-config.json");
 let writeQueue: Promise<void> = Promise.resolve();
 
