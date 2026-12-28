@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 
 type Channel = { id: string; name: string };
+type Role = { id: string; name: string; position: number };
 type Settings = {
   welcomeChannelId?: string;
   welcomeRulesChannelId?: string;
   welcomeMessageTemplate?: string;
+  autoRoleRoleId?: string;
 };
 
 const DEFAULT_TEMPLATE = "Welcome {user} to {server}!\nPlease read the rules: {rules}";
@@ -19,6 +21,8 @@ export default function WelcomeSettings({
   onNotice: (message: string) => void;
 }) {
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [autoRoleRoleId, setAutoRoleRoleId] = useState("");
   const [welcomeChannelId, setWelcomeChannelId] = useState("");
   const [rulesChannelId, setRulesChannelId] = useState("");
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
@@ -29,6 +33,8 @@ export default function WelcomeSettings({
   useEffect(() => {
     if (!guildId) {
       setChannels([]);
+      setRoles([]);
+      setAutoRoleRoleId("");
       setWelcomeChannelId("");
       setRulesChannelId("");
       setTemplate(DEFAULT_TEMPLATE);
@@ -52,7 +58,10 @@ export default function WelcomeSettings({
 
         const settings = (settingsData.settings ?? {}) as Settings;
         const availableChannels = (resourcesData.channels ?? []) as Channel[];
+        const availableRoles = (resourcesData.roles ?? []) as Role[];
         setChannels(availableChannels);
+        setRoles(availableRoles);
+        setAutoRoleRoleId(settings.autoRoleRoleId ?? "");
         setWelcomeChannelId(settings.welcomeChannelId ?? "");
         setRulesChannelId(settings.welcomeRulesChannelId ?? "");
         setTemplate(settings.welcomeMessageTemplate ?? DEFAULT_TEMPLATE);
@@ -88,6 +97,7 @@ export default function WelcomeSettings({
           welcomeChannelId,
           welcomeRulesChannelId: rulesChannelId,
           welcomeMessageTemplate: template,
+          autoRoleRoleId,
         }),
         cache: "no-store",
       });
@@ -102,7 +112,8 @@ export default function WelcomeSettings({
         !saved ||
         saved.welcomeChannelId !== welcomeChannelId ||
         saved.welcomeRulesChannelId !== rulesChannelId ||
-        saved.welcomeMessageTemplate !== template
+        saved.welcomeMessageTemplate !== template ||
+        (saved.autoRoleRoleId ?? "") !== autoRoleRoleId
       ) {
         throw new Error("The bot did not return the saved welcome settings. Save was not confirmed.");
       }
@@ -151,7 +162,15 @@ export default function WelcomeSettings({
                   {channels.map(channel => <option key={channel.id} value={channel.id}>#{channel.name}</option>)}
                 </select>
               </label>
+              <label className="field">
+                <span>Automatic member role</span>
+                <select value={autoRoleRoleId} onChange={event => setAutoRoleRoleId(event.target.value)} disabled={loading || saving}>
+                  <option value="">Disabled</option>
+                  {roles.map(role => <option key={role.id} value={role.id}>@{role.name}</option>)}
+                </select>
+              </label>
             </div>
+            <div className="token-hint">The bot assigns this role to new members. Its highest role must be above the selected role, with Manage Roles permission.</div>
             <label className="field">
               <span>Welcome message template</span>
               <textarea value={template} onChange={event => setTemplate(event.target.value)} rows={6} maxLength={1800} disabled={loading || saving} />
