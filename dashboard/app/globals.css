@@ -147,3 +147,59 @@ input:focus,select:focus,textarea:focus{background:#110b1c;border-color:#a477e9;
 .unsaved-bar{position:sticky;top:82px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 18px;padding:12px 16px;border:1px solid #7854a8;border-radius:14px;background:linear-gradient(110deg,#1c102bfa,#100c19fa);box-shadow:0 12px 30px #0008,0 0 24px #9155d522;backdrop-filter:blur(16px)}
 .unsaved-bar span{color:#e8dcfa;font-size:13px}
 @media(max-width:600px){.unsaved-bar{align-items:stretch;flex-direction:column}.unsaved-bar .save-button{width:100%;justify-content:center}}
+
+
+/* Compact iOS-inspired purple glass save control */
+.unsaved-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 40;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.save-glass-button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 76px;
+  height: 36px;
+  margin: 8px 2px 0 0;
+  padding: 0 13px;
+  border: 1px solid rgba(196, 166, 255, .48);
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(135deg, rgba(139, 92, 246, .82), rgba(91, 33, 182, .72));
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  box-shadow: 0 5px 22px rgba(124, 58, 237, .28), inset 0 1px 0 rgba(255,255,255,.32);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .2s ease, border-color .2s ease, opacity .2s ease;
+}
+.save-glass-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(221, 199, 255, .9);
+  box-shadow: 0 7px 28px rgba(139, 92, 246, .48), 0 0 16px rgba(167, 139, 250, .3), inset 0 1px 0 rgba(255,255,255,.48);
+}
+.save-glass-button:active:not(:disabled) {
+  transform: scale(.94);
+  animation: save-glass-flash .48s ease-out;
+}
+.save-glass-button:disabled { opacity: .8; cursor: progress; }
+.save-glass-button.is-saving svg { animation: save-glass-spin 1s linear infinite; }
+@keyframes save-glass-flash {
+  0% { box-shadow: 0 0 0 0 rgba(196, 181, 253, .72), 0 0 12px rgba(139, 92, 246, .5); }
+  65% { box-shadow: 0 0 0 9px rgba(196, 181, 253, 0), 0 0 28px rgba(167, 139, 250, .9); }
+  100% { box-shadow: 0 5px 22px rgba(124, 58, 237, .28), inset 0 1px 0 rgba(255,255,255,.32); }
+}
+@keyframes save-glass-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .save-glass-button, .save-glass-button.is-saving svg { animation: none; transition: none; }
+}
