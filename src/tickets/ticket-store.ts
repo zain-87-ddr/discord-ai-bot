@@ -41,10 +41,8 @@ type TicketStoreData = {
   tickets: Record<string, TicketRecord>;
 };
 
-const DATA_PATH = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../data/ticket-data.json",
-);
+const LEGACY_DATA_PATH = join(dirname(fileURLToPath(import.meta.url)), "../../data/ticket-data.json");
+const DATA_PATH = join(process.env.BOT_DATA_DIR || "/data/storage", "ticket-data.json");
 
 const LEGACY_LANGUAGE_PATH = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -124,7 +122,10 @@ async function loadLegacyLanguages(
 
 async function loadStore(): Promise<TicketStoreData> {
   try {
-    const content = await readFile(DATA_PATH, "utf8");
+    const content = await readFile(DATA_PATH, "utf8").catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return readFile(LEGACY_DATA_PATH, "utf8");
+    });
     const parsed: unknown = JSON.parse(content);
 
     if (!isRecord(parsed)) {
