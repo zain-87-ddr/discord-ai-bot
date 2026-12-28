@@ -7,7 +7,10 @@ import {
   getGuildSettings,
   setWelcomeSystemConfig,
   setGuildLanguage,
+  setAutoRoleRoleId,
+  removeAutoRoleRoleId,
 } from "./settings/guild-settings.js";
+import { PermissionFlagsBits } from "discord.js";
 
 function send(response: ServerResponse, status: number, data: unknown): void {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -138,6 +141,28 @@ export function startDashboardApi(client: Client): void {
             send(response, 400, { error: "language must be ar or en." }); return;
           }
           await setGuildLanguage(guildId, body.language);
+        }
+        if (body.autoRoleRoleId !== undefined) {
+          const roleId = typeof body.autoRoleRoleId === "string" ? body.autoRoleRoleId.trim() : "";
+          if (!roleId) {
+            await removeAutoRoleRoleId(guildId);
+          } else {
+            if (!/^\\d{17,20}$/.test(roleId)) {
+              send(response, 400, { error: "Provide a valid role ID from this server." });
+              return;
+            }
+            const role = await guild.roles.fetch(roleId).catch(() => null);
+            const botMember = guild.members.me ?? await guild.members.fetchMe();
+            if (!role || role.guild.id !== guildId || role.id === guildId || role.managed) {
+              send(response, 400, { error: "The selected auto role is invalid or managed by another integration." });
+              return;
+            }
+            if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles) || role.position >= botMember.roles.highest.position) {
+              send(response, 400, { error: "Move the bot's highest role above the selected auto role and grant Manage Roles." });
+              return;
+            }
+            await setAutoRoleRoleId(guildId, roleId);
+          }
         }
         if (body.welcomeChannelId !== undefined || body.welcomeRulesChannelId !== undefined || body.welcomeMessageTemplate !== undefined) {
           const channelId = String(body.welcomeChannelId ?? current.welcomeChannelId ?? "");
