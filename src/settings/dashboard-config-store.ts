@@ -1,13 +1,20 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
 export type DashboardConfig = Record<string, string | boolean>;
-const filePath = "data/dashboard-config.json";
+const filePath = join(process.env.BOT_DATA_DIR || "/data/storage", "dashboard-config.json");
+const legacyFilePath = join(process.cwd(), "data/dashboard-config.json");
 let writeQueue: Promise<void> = Promise.resolve();
 
 async function readAll(): Promise<Record<string, DashboardConfig>> {
   try {
-    return JSON.parse(await readFile(filePath, "utf8")) as Record<string, DashboardConfig>;
+    try {
+      return JSON.parse(await readFile(filePath, "utf8")) as Record<string, DashboardConfig>;
+    } catch (persistentError) {
+      if ((persistentError as NodeJS.ErrnoException).code !== "ENOENT") throw persistentError;
+      // One-time compatibility read from the old app-directory location.
+      return JSON.parse(await readFile(legacyFilePath, "utf8")) as Record<string, DashboardConfig>;
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
     throw error;
