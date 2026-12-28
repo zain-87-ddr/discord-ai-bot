@@ -2,14 +2,21 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const dataPath = join(dirname(fileURLToPath(import.meta.url)), "../../data/bad-words.json");
+const dataPath = join(process.env.BOT_DATA_DIR || "/data/storage", "bad-words.json");
+const legacyDataPath = join(dirname(fileURLToPath(import.meta.url)), "../../data/bad-words.json");
 type Store = Record<string, { enabled: boolean; words: string[]; updatedAt: number }>;
 let cache: Promise<Store> | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 
 async function load(): Promise<Store> {
   try {
-    const value: unknown = JSON.parse(await readFile(dataPath, "utf8"));
+    let raw: string;
+    try { raw = await readFile(dataPath, "utf8"); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      raw = await readFile(legacyDataPath, "utf8");
+    }
+    const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid bad words store.");
     const result: Store = {};
     for (const [guildId, raw] of Object.entries(value)) {
