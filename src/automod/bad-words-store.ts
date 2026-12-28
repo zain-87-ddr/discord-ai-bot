@@ -2,8 +2,13 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const dataPath = join(process.env.BOT_DATA_DIR || "/data/storage", "bad-words.json");
-const legacyDataPath = join(dirname(fileURLToPath(import.meta.url)), "../../data/bad-words.json");
+// Store moderation settings beside the bot database so every settings module
+// shares the same persistent volume.
+const databasePath = process.env.DATABASE_PATH?.trim() || "/data/storage/bot.sqlite";
+const dataPath = join(dirname(databasePath), "bad-words.json");
+// Migrate from the former BOT_DATA_DIR location if it differs.
+const legacyDataPath = join(process.env.BOT_DATA_DIR?.trim() || "/data/storage", "bad-words.json");
+const sourceLegacyDataPath = join(dirname(fileURLToPath(import.meta.url)), "../../data/bad-words.json");
 type Store = Record<string, { enabled: boolean; words: string[]; updatedAt: number }>;
 let cache: Promise<Store> | undefined;
 let queue: Promise<unknown> = Promise.resolve();
@@ -14,7 +19,12 @@ async function load(): Promise<Store> {
     try { raw = await readFile(dataPath, "utf8"); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      raw = await readFile(legacyDataPath, "utf8");
+      try {
+        raw = await readFile(legacyDataPath, "utf8");
+      } catch (legacyError) {
+        if ((legacyError as NodeJS.ErrnoException).code !== "ENOENT") throw legacyError;
+        raw = await readFile(sourceLegacyDataPath, "utf8");
+      }
     }
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid bad words store.");
