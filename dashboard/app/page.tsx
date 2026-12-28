@@ -82,7 +82,7 @@ const nav: { label: Section; icon: typeof LayoutDashboard; group: string }[] = [
 
 function Toggle({ initial = false, label, detail }: { initial?: boolean; label: string; detail?: string }) {
   const [enabled, setEnabled] = useState(initial);
-  return <div className="setting-row"><div className="setting-copy"><strong>{label}</strong>{detail && <span>{detail}</span>}</div><button className={`toggle ${enabled ? "on" : ""}`} onClick={() => setEnabled(v => !v)} aria-label={`Toggle ${label}`} aria-pressed={enabled}><i /></button></div>;
+  return <div className="setting-row"><div className="setting-copy"><strong>{label}</strong>{detail && <span>{detail}</span>}</div><button type="button" data-setting={label} className={`toggle ${enabled ? "on" : ""}`} onClick={() => setEnabled(v => !v)} aria-label={`Toggle ${label}`} aria-pressed={enabled}><i /></button></div>;
 }
 
 function Panel({ title, subtitle, icon: Icon, children, action }: { title: string; subtitle?: string; icon?: typeof Bot; children: ReactNode; action?: ReactNode }) {
@@ -90,11 +90,11 @@ function Panel({ title, subtitle, icon: Icon, children, action }: { title: strin
 }
 
 function SelectField({ label, options }: { label: string; options: string[] }) {
-  return <label className="field"><span>{label}</span><select defaultValue={options[0]}>{options.map(o => <option key={o}>{o}</option>)}</select></label>;
+  return <label className="field"><span>{label}</span><select data-setting={label} defaultValue={options[0]}>{options.map(o => <option key={o}>{o}</option>)}</select></label>;
 }
 
 function TextField({ label, placeholder, value }: { label: string; placeholder?: string; value?: string }) {
-  return <label className="field"><span>{label}</span><input defaultValue={value} placeholder={placeholder}/></label>;
+  return <label className="field"><span>{label}</span><input data-setting={label} defaultValue={value} placeholder={placeholder}/></label>;
 }
 
 export default function Home() {
@@ -108,6 +108,8 @@ export default function Home() {
   const [serverOpen, setServerOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [toast, setToast] = useState("");
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [savingAll, setSavingAll] = useState(false);
   const [language, setLanguage] = useState<Language>("en");
   const [botApiStatus, setBotApiStatus] = useState<"checking" | "connected" | "offline">("checking");
   const [botApiError, setBotApiError] = useState("");
@@ -182,7 +184,34 @@ export default function Home() {
   const avatarUrl = user?.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128` : null;
   const selectedIcon = selected?.icon ? `https://cdn.discordapp.com/icons/${selected.id}/${selected.icon}.png?size=96` : null;
 
-  function saveNotice() { showToast("تم تجهيز عناصر التحكم. ربطها بإعدادات البوت الفعلية هو الخطوة التالية."); }
+  async function saveAllSettings() {
+    if (!selectedServer || savingAll) return;
+    const root = document.querySelector(".content-wrap");
+    if (!root) return;
+    const config: Record<string, string | boolean> = {};
+    root.querySelectorAll<HTMLElement>("[data-setting]").forEach(element => {
+      const key = element.dataset.setting;
+      if (!key) return;
+      if (element instanceof HTMLButtonElement && element.hasAttribute("aria-pressed")) {
+        config[key] = element.getAttribute("aria-pressed") === "true";
+      } else if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement) {
+        config[key] = element.value;
+      }
+    });
+    setSavingAll(true);
+    try {
+      const response = await fetch(`/api/bot/guilds/${selectedServer}/dashboard-config`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save settings.");
+      setHasUnsavedChanges(false);
+      showToast("All changes saved for this server.");
+    } catch (reason) {
+      showToast(reason instanceof Error ? reason.message : "Could not save settings.");
+    } finally { setSavingAll(false); }
+  }
+  function saveNotice() { void saveAllSettings(); }
 
   function Overview() {
     return <>
@@ -220,7 +249,7 @@ export default function Home() {
       case "Tickets & Support": return <><div className="module-intro"><div className="eyebrow">SUPPORT SYSTEM</div><h1>Tickets & Support</h1><p>Organize member requests with a structured support flow.</p></div><div className="two-col"><Panel title="Ticket panel" subtitle="Configure the entry point for support." icon={Ticket}><Toggle initial label="Ticket system enabled"/><TextField label="Panel title" value="Need help? Open a ticket"/><TextField label="Panel description" placeholder="Tell members how your support works…"/><SelectField label="Panel channel" options={["Select a channel","#support","#help-desk"]}/><button className="save-button" onClick={saveNotice}>Save ticket panel <Check size={15}/></button></Panel><Panel title="Ticket workflow" subtitle="Set defaults for ticket handling." icon={Headphones}><SelectField label="Ticket category" options={["Select a category","Support","Member requests"]}/><SelectField label="Support team role" options={["Select a role","@Support","@Moderator"]}/><Toggle initial label="Notify support team"/><Toggle label="Close ticket with transcript" detail="Prepare a transcript when a ticket closes."/></Panel></div><Panel title="Ticket overview" subtitle="Live ticket data appears after bot API integration."><div className="empty-inline compact"><Ticket size={23}/><strong>No live ticket data yet</strong><p>The dashboard is waiting for the bot's ticket API.</p></div></Panel></>;
       case "Automations": return <><div className="module-intro"><div className="eyebrow">WORKFLOWS</div><h1>Automations</h1><p>Set up repeatable server workflows and background actions.</p></div><div className="two-col"><Panel title="Available automations" subtitle="Enable workflows for your server." icon={Zap}><Toggle label="Automatic role assignment" detail="Assign a role when a member joins."/><Toggle label="Scheduled announcements" detail="Publish prepared announcements on a schedule."/><Toggle label="Inactive member reminders" detail="Remind members about community updates."/><Toggle label="Automatic message cleanup" detail="Clean up configured temporary messages."/></Panel><Panel title="Create automation" subtitle="Automation builder preview." icon={Plus}><SelectField label="When this happens" options={["A member joins","A message is sent","A scheduled time arrives"]}/><SelectField label="Then do this" options={["Assign a role","Send a message","Notify moderators"]}/><TextField label="Automation name" placeholder="e.g. New member onboarding"/><button className="save-button" onClick={saveNotice}>Create workflow <Plus size={15}/></button></Panel></div></>;
       case "Analytics": return <><div className="module-intro"><div className="eyebrow">INSIGHTS</div><h1>Analytics</h1><p>Understand server activity and community growth.</p></div><div className="metric-grid analytics-metrics">{[["MEMBER GROWTH","—"],["MESSAGES","—"],["TICKETS OPENED","—"],["MODERATION ACTIONS","—"]].map(([a,b])=><div className="metric-card" key={a}><div className="metric-head"><span>{a}</span><ChartNoAxesCombined size={17}/></div><strong>{b}</strong><small>Waiting for live bot data</small></div>)}</div><Panel title="Activity overview" subtitle="Charts will populate when the bot analytics endpoint is connected." icon={Activity}><div className="chart-placeholder"><div className="chart-grid-lines"/><div className="chart-bars">{[28,46,37,65,52,78,44,88,62,73,49,94,57,76].map((h,i)=><i key={i} style={{height:`${h}%`}}/>)}</div><div className="chart-caption"><span>Last 14 days</span><span>NO DATA CONNECTED</span></div></div></Panel></>;
-      case "Embed Studio": return <><div className="module-intro"><div className="eyebrow">MESSAGE DESIGN</div><h1>Embed Studio</h1><p>Design clean Discord embeds with a live preview.</p></div><div className="embed-layout"><Panel title="Embed editor" subtitle="Edit the content and appearance." icon={Palette}><TextField label="Embed title" placeholder="Announcement title"/><label className="field"><span>Description</span><textarea rows={5} placeholder="Write your message…"/></label><div className="form-grid"><TextField label="Footer text" placeholder="Server name"/><label className="field"><span>Accent color</span><input type="color" defaultValue="#8b5cf6"/></label></div><TextField label="Image URL" placeholder="https://…"/><button className="save-button" onClick={saveNotice}>Save embed draft <Check size={15}/></button></Panel><Panel title="Live preview" subtitle="Approximate Discord embed appearance." icon={MessageSquareText}><div className="discord-preview"><div className="preview-user"><span className="mini-bot"><Bot size={13}/></span><strong>Server Bot</strong><small>BOT</small><span>Today at 12:00 PM</span></div><div className="preview-embed"><b>Announcement title</b><p>Your embed description will appear here. Keep it clear and easy to read.</p><div className="preview-footer">Server name · Just now</div></div></div></Panel></div></>;
+      case "Embed Studio": return <><div className="module-intro"><div className="eyebrow">MESSAGE DESIGN</div><h1>Embed Studio</h1><p>Design clean Discord embeds with a live preview.</p></div><div className="embed-layout"><Panel title="Embed editor" subtitle="Edit the content and appearance." icon={Palette}><TextField label="Embed title" placeholder="Announcement title"/><label className="field"><span>Description</span><textarea data-setting="Description" rows={5} placeholder="Write your message…"/></label><div className="form-grid"><TextField label="Footer text" placeholder="Server name"/><label className="field"><span>Accent color</span><input data-setting="Accent color" type="color" defaultValue="#8b5cf6"/></label></div><TextField label="Image URL" placeholder="https://…"/><button className="save-button" onClick={saveNotice}>Save embed draft <Check size={15}/></button></Panel><Panel title="Live preview" subtitle="Approximate Discord embed appearance." icon={MessageSquareText}><div className="discord-preview"><div className="preview-user"><span className="mini-bot"><Bot size={13}/></span><strong>Server Bot</strong><small>BOT</small><span>Today at 12:00 PM</span></div><div className="preview-embed"><b>Announcement title</b><p>Your embed description will appear here. Keep it clear and easy to read.</p><div className="preview-footer">Server name · Just now</div></div></div></Panel></div></>;
       case "Bot settings": return <><div className="module-intro"><div className="eyebrow">CONFIGURATION</div><h1>Bot settings</h1><p>Manage the dashboard's bot connection and server defaults.</p></div><div className="two-col"><Panel title="Bot connection" subtitle="Live connection status." icon={Bot}><div className="connection-card"><span className="connection-icon"><Bot size={24}/></span><div><strong>Discord AI Bot</strong><small>{botApiStatus === "checking" ? "Checking connection…" : botApiStatus === "connected" ? `Connected to ${selected?.name ?? "server"}` : (botApiError || "Bot API is offline or not configured.")}</small></div><span className={botApiStatus === "connected" ? "badge-live" : "badge-pending"}>{botApiStatus === "connected" ? "CONNECTED" : botApiStatus === "checking" ? "CHECKING" : "OFFLINE"}</span></div><button className="save-button" onClick={() => { setBotApiStatus("checking"); fetch("/api/bot/health", { cache: "no-store" }).then(async response => { const data = await response.json(); if (!response.ok || !data.connected) throw new Error(data.error || "Connection failed."); setBotApiStatus("connected"); setBotApiError(""); }).catch(error => { setBotApiStatus("offline"); setBotApiError(error instanceof Error ? error.message : "Connection failed."); }); }}>Check connection <RefreshCw size={15}/></button></Panel><Panel title="Dashboard preferences" subtitle="Personal interface settings." icon={SlidersHorizontal}><Toggle initial label="Compact layout" detail="Use denser spacing in management views."/><Toggle initial label="Show confirmation before risky actions"/><Toggle label="Enable desktop notifications"/><SelectField label="Dashboard language" options={["English","العربية"]}/></Panel></div></>;
       case "Audit logs": return <><div className="module-intro"><div className="eyebrow">ACCOUNTABILITY</div><h1>Audit logs</h1><p>Review important changes and moderation activity.</p></div><Panel title="Recent activity" subtitle="Filter and review actions performed in your server." icon={ScrollText} action={<button className="outline-button" onClick={saveNotice}><RefreshCw size={14}/> Refresh</button>}><div className="audit-filters"><label className="search-field"><Search size={15}/><input placeholder="Search activity…"/></label><SelectField label="Category" options={["All activity","Moderation","Member events","Settings changes"]}/><SelectField label="Time range" options={["Last 24 hours","Last 7 days","Last 30 days"]}/></div><div className="empty-inline compact"><FileText size={24}/><strong>No audit events to display</strong><p>Audit events will appear here after the dashboard is connected to the bot's event API.</p></div></Panel></>;
       default: return null;
@@ -237,8 +266,11 @@ export default function Home() {
     {mobileNav && <button className="mobile-scrim" onClick={()=>setMobileNav(false)} aria-label="Close menu"/>}
     <section className="main-area">
       <header className="topbar"><div className="topbar-left"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="crumbs"><span>Workspace</span><i>/</i><strong>{active}</strong></div></div><div className="topbar-right"><button className="language-switch" onClick={toggleLanguage} title="Change language"><Languages size={15}/><span>{language === "en" ? "العربية" : "English"}</span></button><span className="connection-indicator"><i/>{user?"DISCORD CONNECTED":"NOT CONNECTED"}</span><button className="top-icon" onClick={()=>void loadSession()} title="Refresh"><RefreshCw size={16}/></button><div className="account-wrap"><button className="account-trigger" onClick={()=>setAccountOpen(v=>!v)} aria-expanded={accountOpen}>{avatarUrl?<img src={avatarUrl} alt="Discord avatar"/>:<span className="avatar-fallback"><UserRound size={17}/></span>}<span className="account-name">{user?.global_name||user?.username||"Account"}</span><ChevronDown size={14}/></button>{accountOpen&&<div className="account-menu"><div className="account-menu-head">{avatarUrl?<img src={avatarUrl} alt=""/>:<span className="avatar-fallback"><UserRound size={17}/></span>}<div><strong>{user?.global_name||user?.username||"Guest"}</strong><small>{user? `@${user.username}`:"Not connected"}</small></div></div><div className="account-menu-divider"/><button onClick={()=>{setActive("Bot settings");setAccountOpen(false);}}><UserRound size={15}/> Account & preferences</button><button onClick={()=>{setActive("Bot settings");setAccountOpen(false);}}><Settings2 size={15}/> Dashboard settings</button>{user?<button className="signout-menu" onClick={()=>void logout()}><LogOut size={15}/> Sign out</button>:<a href="/api/auth/discord"><Plus size={15}/> Connect Discord</a>}</div>}</div></div></header>
-      <div className="content-wrap">
+      <div className="content-wrap" onChangeCapture={() => setHasUnsavedChanges(true)} onClickCapture={event => {
+        if ((event.target as HTMLElement).closest(".toggle")) setHasUnsavedChanges(true);
+      }}>
         {error&&<div className="error-banner">{error}</div>}
+        {hasUnsavedChanges && active !== "Overview" && <div className="unsaved-bar"><span>You have unsaved changes in this section.</span><button type="button" className="save-button" onClick={() => void saveAllSettings()} disabled={savingAll}>{savingAll ? "Saving…" : "Save changes"} <Check size={15}/></button></div>}
         {active==="Overview"?<Overview/>:<ModuleContent/>}
         <footer className="page-footer"><span>© 2026 CONTROLHUB <b>·</b> DISCORD AI PLATFORM</span><span>Built for smarter community management</span></footer>
       </div>
