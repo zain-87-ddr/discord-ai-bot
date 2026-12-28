@@ -38,8 +38,20 @@ export default function BadWordsManager({ guildId, onNotice }: { guildId: string
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save settings.");
-      setWordsText((data.config.words as string[]).join("\n"));
-      onNotice("Bad words settings saved to the bot.");
+
+      // Confirm the bot returns the exact saved values from its own store.
+      const verifyResponse = await fetch(`/api/bot/guilds/${guildId}/bad-words`, { cache: "no-store" });
+      const verifyData = await verifyResponse.json();
+      if (!verifyResponse.ok) throw new Error(verifyData.error || "Settings were written but could not be verified.");
+      const verified = verifyData.config as Config | undefined;
+      const sameWords = verified && verified.words.length === words.length
+        && verified.words.every((word, index) => word === words[index]);
+      if (!verified || verified.enabled !== enabled || !sameWords) {
+        throw new Error("The bot did not return the saved bad words settings. Save was not confirmed.");
+      }
+      setEnabled(verified.enabled);
+      setWordsText(verified.words.join("\n"));
+      onNotice("Bad words settings saved and verified on the bot.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save settings."); }
     finally { setSaving(false); }
   }
