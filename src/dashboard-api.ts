@@ -108,8 +108,8 @@ export function startDashboardApi(client: Client): void {
           const config = await setTicketGuildConfig(guildId, {
             panelChannelId,
             staffRoleId,
-            ...(categoryId ? { categoryId } : {}),
-            ...(logChannelId ? { logChannelId } : {}),
+            categoryId: categoryId || undefined,
+            logChannelId: logChannelId || undefined,
           });
           send(response, 200, { ok: true, config });
           return;
