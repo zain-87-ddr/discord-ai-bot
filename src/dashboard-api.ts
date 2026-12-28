@@ -7,10 +7,9 @@ import {
   getGuildSettings,
   setWelcomeSystemConfig,
   setGuildLanguage,
-  setAutoRoleRoleId,
-  removeAutoRoleRoleId,
 } from "./settings/guild-settings.js";
 import { PermissionFlagsBits } from "discord.js";
+import { configureAutoRole } from "./autorole/autorole.js";
 
 function send(response: ServerResponse, status: number, data: unknown): void {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -145,7 +144,7 @@ export function startDashboardApi(client: Client): void {
         if (body.autoRoleRoleId !== undefined) {
           const roleId = typeof body.autoRoleRoleId === "string" ? body.autoRoleRoleId.trim() : "";
           if (!roleId) {
-            await removeAutoRoleRoleId(guildId);
+            await configureAutoRole(guild, null);
           } else {
             if (!/^\d{17,20}$/.test(roleId)) {
               send(response, 400, { error: "Provide a valid role ID from this server." });
@@ -161,7 +160,7 @@ export function startDashboardApi(client: Client): void {
               send(response, 400, { error: "Move the bot's highest role above the selected auto role and grant Manage Roles." });
               return;
             }
-            await setAutoRoleRoleId(guildId, roleId);
+            await configureAutoRole(guild, roleId);
           }
         }
         if (body.welcomeChannelId !== undefined || body.welcomeRulesChannelId !== undefined || body.welcomeMessageTemplate !== undefined) {
