@@ -12,6 +12,7 @@ import { ChannelType, PermissionFlagsBits } from "discord.js";
 import { configureAutoRole } from "./autorole/autorole.js";
 import { getTicketGuildConfig, setTicketGuildConfig } from "./tickets/ticket-store.js";
 import { sendConfiguredTicketPanel } from "./tickets/ticket-panel-flow.js";
+import { getEmbedStyle, saveEmbedStyle, type EmbedTemplate, type EmbedStyle } from "./embeds/store.js";
 
 function send(response: ServerResponse, status: number, data: unknown): void {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -54,7 +55,7 @@ export function startDashboardApi(client: Client): void {
       return;
     }
 
-    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config|resources|tickets)$/);
+    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config|resources|tickets|embeds)$/);
     if (!match) {
       send(response, 404, { error: "Not found." });
       return;
@@ -68,6 +69,57 @@ export function startDashboardApi(client: Client): void {
     }
 
     try {
+      if (resource === "embeds") {
+        const templates: EmbedTemplate[] = [
+          "system", "setup", "warning", "max-warning", "timeout", "untimeout",
+          "ban", "unban", "clear", "role-add", "role-remove", "lock", "unlock",
+          "nickname", "welcome", "automod", "log-ban", "log-timeout", "log-warn",
+          "log-clear", "log-automod", "log-member", "log-message", "log-voice",
+          "log-ticket", "log-channel", "log-nickname", "log-role", "ticket-panel",
+          "ticket-open", "ticket-services",
+        ];
+        if (request.method === "GET") {
+          const template = url.searchParams.get("template");
+          if (!template || !templates.includes(template as EmbedTemplate)) {
+            send(response, 400, { error: "Choose a valid embed template." });
+            return;
+          }
+          send(response, 200, { template, style: getEmbedStyle(guildId, template as EmbedTemplate) ?? null });
+          return;
+        }
+        if (request.method === "PUT") {
+          const body = await readBody(request) as Record<string, unknown>;
+          if (typeof body.template !== "string" || !templates.includes(body.template as EmbedTemplate)) {
+            send(response, 400, { error: "Choose a valid embed template." });
+            return;
+          }
+          if (!body.style || typeof body.style !== "object" || Array.isArray(body.style)) {
+            send(response, 400, { error: "Embed style must be an object." });
+            return;
+          }
+          const style = body.style as Record<string, unknown>;
+          const allowedKeys = new Set(["title", "description", "author", "footer", "image", "thumbnail", "color", "fields", "separators", "timestamp"]);
+          if (Object.keys(style).some(key => !allowedKeys.has(key))) {
+            send(response, 400, { error: "Embed style contains an unsupported field." });
+            return;
+          }
+          if (
+            (style.title !== undefined && (typeof style.title !== "string" || style.title.length > 256)) ||
+            (style.description !== undefined && (typeof style.description !== "string" || style.description.length > 4000)) ||
+            (style.color !== undefined && (typeof style.color !== "number" || !Number.isInteger(style.color) || style.color < 0 || style.color > 0xffffff)) ||
+            (style.timestamp !== undefined && typeof style.timestamp !== "boolean") ||
+            (style.footer !== undefined && (!style.footer || typeof style.footer !== "object" || typeof (style.footer as Record<string, unknown>).text !== "string" || ((style.footer as Record<string, unknown>).text as string).length > 2048))
+          ) {
+            send(response, 400, { error: "One or more embed style values are invalid." });
+            return;
+          }
+          saveEmbedStyle(guildId, body.template as EmbedTemplate, style as EmbedStyle);
+          send(response, 200, { ok: true, template: body.template, style: getEmbedStyle(guildId, body.template as EmbedTemplate) ?? null });
+          return;
+        }
+        send(response, 405, { error: "Method not allowed." });
+        return;
+      }
       if (resource === "tickets") {
         const current = await getTicketGuildConfig(guildId);
         if (request.method === "GET") {
