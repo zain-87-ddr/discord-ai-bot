@@ -234,8 +234,14 @@ export default function Home() {
     });
   }
 
-  const hasUnsavedChanges = Object.keys(settings).length !== Object.keys(savedSettings).length
-    || Object.keys(settings).some(key => settings[key] !== savedSettings[key]);
+  function settingsEqual(left: Record<string, string | boolean>, right: Record<string, string | boolean>): boolean {
+    const leftKeys = Object.keys(left).sort();
+    const rightKeys = Object.keys(right).sort();
+    return leftKeys.length === rightKeys.length
+      && leftKeys.every((key, index) => key === rightKeys[index] && left[key] === right[key]);
+  }
+
+  const hasUnsavedChanges = !settingsEqual(settings, savedSettings);
 
   async function saveAllSettings() {
     if (!selectedServer || savingAll) return;
@@ -259,11 +265,15 @@ export default function Home() {
       });
       const verifyData = await verifyResponse.json();
       if (!verifyResponse.ok) throw new Error(verifyData.error || "Could not verify saved settings.");
-      if (!verifyData.config || JSON.stringify(verifyData.config) !== JSON.stringify(snapshot)) {
+      const verifiedConfig = verifyData.config as Record<string, string | boolean> | undefined;
+      if (!verifiedConfig || !settingsEqual(verifiedConfig, snapshot)) {
         throw new Error("The server did not return the saved settings. Changes were not confirmed.");
       }
 
-      if (selectedServer === targetServer) setSavedSettings(verifyData.config);
+      if (selectedServer === targetServer) {
+        setSavedSettings(verifiedConfig);
+        setSettings(current => settingsEqual(current, snapshot) ? verifiedConfig : current);
+      }
       showToast("Changes saved and verified for this server.");
     } catch (reason) {
       showToast(reason instanceof Error ? reason.message : "Could not save settings.");
