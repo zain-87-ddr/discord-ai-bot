@@ -69,10 +69,8 @@ export type TicketPanelSettingsUpdate = {
   >;
 };
 
-const DATA_PATH = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../data/ticket-panel-settings.json",
-);
+const LEGACY_DATA_PATH = join(dirname(fileURLToPath(import.meta.url)), "../../data/ticket-panel-settings.json");
+const DATA_PATH = join(process.env.BOT_DATA_DIR || "/data/storage", "ticket-panel-settings.json");
 
 const defaults: TicketPanelSettings = {
   color: 0x5865f2,
@@ -244,7 +242,10 @@ async function load(): Promise<Store> {
   if (cache) return cache;
 
   try {
-    const raw = await readFile(DATA_PATH, "utf8");
+    const raw = await readFile(DATA_PATH, "utf8").catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return readFile(LEGACY_DATA_PATH, "utf8");
+    });
     const parsed: unknown = JSON.parse(raw);
 
     if (
