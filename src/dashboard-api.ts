@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import type { Client } from "discord.js";
+import { getBadWordsConfig, setBadWordsConfig } from "./automod/bad-words-store.js";
 import {
   getGuildSettings,
   setWelcomeSystemConfig,
@@ -54,6 +55,7 @@ export function startDashboardApi(client: Client): void {
       return;
     }
     const guildId = match[1];
+    const resource = match[2];
     const guild = client.guilds.cache.get(guildId);
     if (!guild) {
       send(response, 404, { error: "The bot is not a member of this server." });
