@@ -142,7 +142,11 @@ export function startDashboardApi(client: Client): void {
         ]);
         send(response, 200, {
           channels: channels
-            .filter(channel => channel?.isTextBased() && "name" in channel)
+            .filter(channel => channel?.isTextBased() && "name" in channel && channel.type !== ChannelType.GuildCategory)
+            .map(channel => ({ id: channel!.id, name: (channel as { name: string }).name }))
+            .sort((left, right) => left.name.localeCompare(right.name)),
+          categories: channels
+            .filter(channel => channel?.type === ChannelType.GuildCategory)
             .map(channel => ({ id: channel!.id, name: (channel as { name: string }).name }))
             .sort((left, right) => left.name.localeCompare(right.name)),
           roles: roles
