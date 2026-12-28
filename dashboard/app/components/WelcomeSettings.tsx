@@ -9,7 +9,7 @@ type Settings = {
   welcomeMessageTemplate?: string;
 };
 
-const DEFAULT_TEMPLATE = "Welcome {user} to {server}!\\nPlease read the rules: {rules}";
+const DEFAULT_TEMPLATE = "Welcome {user} to {server}!\nPlease read the rules: {rules}";
 
 export default function WelcomeSettings({
   guildId,
