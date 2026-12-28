@@ -30,7 +30,7 @@ async function handleBadWords(message: Message) {
 
   const reason = "Automatic moderation: prohibited word detected";
   try {
-    if (botMember.permissionsIn(message.channel).has(PermissionFlagsBits.ManageMessages)) {
+    if (botMember.permissionsIn(message.channel.id).has(PermissionFlagsBits.ManageMessages)) {
       await message.delete();
     }
   } catch (error) {
