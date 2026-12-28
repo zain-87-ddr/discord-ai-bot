@@ -15,7 +15,7 @@ export type GuildRoleConfiguration = {
 export class RoleConfigStore {
   private readonly database: DatabaseSync;
 
-  constructor(databasePath = process.env.DATABASE_PATH?.trim() || "./data/bot.sqlite") {
+  constructor(databasePath = process.env.DATABASE_PATH?.trim() || resolve(process.env.BOT_DATA_DIR || "/data/storage", "bot.sqlite")) {
     const resolvedPath = databasePath === ":memory:" ? databasePath : resolve(databasePath);
 
     if (resolvedPath !== ":memory:") {
