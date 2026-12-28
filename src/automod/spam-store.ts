@@ -24,10 +24,8 @@ type StoreUpdate<T> = {
   changed: boolean;
 };
 
-const dataPath = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../data/automod-spam.json",
-);
+const legacyDataPath = join(dirname(fileURLToPath(import.meta.url)), "../../data/automod-spam.json");
+const dataPath = join(process.env.BOT_DATA_DIR || "/data/storage", "automod-spam.json");
 
 let storePromise: Promise<SpamStore> | undefined;
 let operationQueue = Promise.resolve();
@@ -49,7 +47,10 @@ function isMessageRecord(value: unknown): value is SpamMessageRecord {
 
 async function loadStore(): Promise<SpamStore> {
   try {
-    const content = await readFile(dataPath, "utf8");
+    const content = await readFile(dataPath, "utf8").catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return readFile(legacyDataPath, "utf8");
+    });
     const parsed: unknown = JSON.parse(content);
 
     if (!isRecord(parsed)) {
