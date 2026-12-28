@@ -29,11 +29,16 @@ export type GuildSettings = {
 
 type GuildSettingsStore = Record<string, GuildSettings>;
 
-const DATA_PATH = join(
-  process.env.BOT_DATA_DIR || "/data/storage",
+// Keep every bot-owned settings store beside the configured database so all
+// settings use the same persistent volume on the hosting service.
+const DATABASE_PATH = process.env.DATABASE_PATH?.trim() || "/data/storage/bot.sqlite";
+const DATA_PATH = join(dirname(DATABASE_PATH), "guild-settings.json");
+// Migrate settings from the previous BOT_DATA_DIR location when it differs.
+const LEGACY_DATA_PATH = join(
+  process.env.BOT_DATA_DIR?.trim() || "/data/storage",
   "guild-settings.json",
 );
-const LEGACY_DATA_PATH = join(
+const SOURCE_LEGACY_DATA_PATH = join(
   dirname(fileURLToPath(import.meta.url)),
   "../../data/guild-settings.json",
 );
@@ -64,8 +69,13 @@ async function loadStore(): Promise<GuildSettingsStore> {
       content = await readFile(DATA_PATH, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      // Preserve settings written by older versions before moving to persistent storage.
-      content = await readFile(LEGACY_DATA_PATH, "utf8");
+      try {
+        content = await readFile(LEGACY_DATA_PATH, "utf8");
+      } catch (legacyError) {
+        if ((legacyError as NodeJS.ErrnoException).code !== "ENOENT") throw legacyError;
+        // Final compatibility fallback for the original repository-local store.
+        content = await readFile(SOURCE_LEGACY_DATA_PATH, "utf8");
+      }
     }
     const parsed: unknown = JSON.parse(content);
 
