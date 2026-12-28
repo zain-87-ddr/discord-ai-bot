@@ -30,6 +30,10 @@ export type GuildSettings = {
 type GuildSettingsStore = Record<string, GuildSettings>;
 
 const DATA_PATH = join(
+  process.env.BOT_DATA_DIR || "/data/storage",
+  "guild-settings.json",
+);
+const LEGACY_DATA_PATH = join(
   dirname(fileURLToPath(import.meta.url)),
   "../../data/guild-settings.json",
 );
@@ -55,7 +59,14 @@ export function isGuildLanguage(
 
 async function loadStore(): Promise<GuildSettingsStore> {
   try {
-    const content = await readFile(DATA_PATH, "utf8");
+    let content: string;
+    try {
+      content = await readFile(DATA_PATH, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      // Preserve settings written by older versions before moving to persistent storage.
+      content = await readFile(LEGACY_DATA_PATH, "utf8");
+    }
     const parsed: unknown = JSON.parse(content);
 
     if (!isRecord(parsed)) {
