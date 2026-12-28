@@ -16,6 +16,7 @@ import {
 import { sendAutoModLog } from "../logs/index.ts";
 import { getGuildTextLanguage } from "../i18n/runtime.ts";
 import { applyEmbedStyle } from "../embeds/store.ts";
+import { isProtectionEnabled } from "./protection-store.js";
 
 const SPAM_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -119,6 +120,7 @@ async function handleSpam(message: Message) {
   ) {
     return;
   }
+  if (!await isProtectionEnabled(message.guild.id, "antiSpam")) return;
 
   const botMember =
     message.guild.members.me ??
