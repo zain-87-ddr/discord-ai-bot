@@ -69,7 +69,7 @@ export function setProtectionSettings(guildId: string, changes: Partial<Protecti
     store[guildId] = updated;
     await mkdir(dirname(filePath), { recursive: true });
     const temporaryPath = `${filePath}.${process.pid}.tmp`;
-    await writeFile(temporaryPath, `${JSON.stringify(store, null, 2)}\\n`, "utf8");
+    await writeFile(temporaryPath, `${JSON.stringify(store, null, 2)}\n`, "utf8");
     await rename(temporaryPath, filePath);
     return { ...updated };
   });
