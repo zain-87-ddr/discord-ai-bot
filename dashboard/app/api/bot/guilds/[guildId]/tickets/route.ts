@@ -11,7 +11,7 @@ async function proxy(request: Request, context: Context) {
   if (!session) return NextResponse.json({ error: "Sign in with Discord first." }, { status: 401 });
 
   const { guildId } = await context.params;
-  if (!/^\\d{17,20}$/.test(guildId)) {
+  if (!/^\d{17,20}$/.test(guildId)) {
     return NextResponse.json({ error: "Invalid server ID." }, { status: 400 });
   }
 
