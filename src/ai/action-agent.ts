@@ -28,7 +28,7 @@ export function isPotentialAIActionRequest(prompt: string): boolean {
 
   // Require an explicit command at the beginning; nouns alone never trigger admin mode.
   const englishCommand = /^(?:(?:please|can you|could you)\s+)?(?:add|remove|give|take|create|delete|ban|unban|kick|warn|unwarn|timeout|untimeout|lock|unlock|rename|set|change|edit|clear|reset|publish|post|send)\b(?:\s|$)/iu;
-  const arabicCommand = /^(?:(?:من فضلك|لو سمحت|ممكن)\s+)?(?:اقفل|افتح|اقفللي|افتحلي|امنع|اسمح|غير|غيّر|بدل|بدّل|عدل|عدّل|اعمل|اعملي|انشئ|أنشئ|ضيف|اضف|احذف|امسح|شيل|ادي|اسحب|حذر|حذّر|انذر|ابند|بند|اطرد|ظبط|خلّي|خلي|حدد|عيّن|انشر|ابعت|اكتب|نظم|رتب|صفّر)(?=\s|$)/iu;
+  const arabicCommand = /^(?:(?:من فضلك|لو سمحت|ممكن)\s+)?(?:اقفل|افتح|اقفللي|افتحلي|اديه|اديله|امنع|اسمح|غير|غيّر|بدل|بدّل|عدل|عدّل|اعمل|اعملي|انشئ|أنشئ|ضيف|اضف|احذف|امسح|شيل|ادي|اسحب|حذر|حذّر|انذر|ابند|بند|اطرد|ظبط|خلّي|خلي|حدد|عيّن|انشر|ابعت|اكتب|نظم|رتب|صفّر)(?=\s|$)/iu;
   return englishCommand.test(text) || arabicCommand.test(text);
 }
 
