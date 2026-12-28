@@ -102,7 +102,7 @@ function SelectField({ label, options }: { label: string; options: string[] }) {
 function TextField({ label, placeholder, value }: { label: string; placeholder?: string; value?: string }) {
   const { values, setValue } = useContext(SettingContext);
   const current = typeof values[label] === "string" ? values[label] as string : value ?? "";
-  return <label className="field"><span>{label}</span><input data-setting={label} value={current} onChange={event => setValue(label, event.target.value)} placeholder={placeholder}/></label>;
+  return <label className="field"><span>{label}</span><input data-setting={label} value={current} onChange={event => setValue(label, event.target.value, value ?? "")} placeholder={placeholder}/></label>;
 }
 
 export default function Home() {
