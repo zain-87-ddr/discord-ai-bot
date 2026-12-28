@@ -13,33 +13,29 @@ import {
 
 const autoRoleMap = new Map<string, string>();
 
-export async function setAutoRole(guild: Guild, role: Role): Promise<void> {
+export async function configureAutoRole(guild: Guild, roleId: string | null): Promise<void> {
   const previousRoleId = autoRoleMap.get(guild.id);
-  autoRoleMap.set(guild.id, role.id);
+  if (roleId) autoRoleMap.set(guild.id, roleId);
+  else autoRoleMap.delete(guild.id);
 
   try {
-    await setAutoRoleRoleId(guild.id, role.id);
+    if (roleId) await setAutoRoleRoleId(guild.id, roleId);
+    else await removeAutoRoleRoleId(guild.id);
   } catch (error) {
-    if (autoRoleMap.get(guild.id) === role.id) {
-      if (previousRoleId) autoRoleMap.set(guild.id, previousRoleId);
-      else autoRoleMap.delete(guild.id);
-    }
-    console.error(
-      `[AutoRole] Could not save the role for guild ${guild.id}:`,
-      error,
-    );
+    if (previousRoleId) autoRoleMap.set(guild.id, previousRoleId);
+    else autoRoleMap.delete(guild.id);
+    console.error(`[AutoRole] Could not update the role for guild ${guild.id}:`, error);
     throw error;
   }
 }
 
-export function removeAutoRole(guild: Guild): void {
-  autoRoleMap.delete(guild.id);
+export async function setAutoRole(guild: Guild, role: Role): Promise<void> {
+  await configureAutoRole(guild, role.id);
+}
 
-  void removeAutoRoleRoleId(guild.id).catch((error) => {
-    console.error(
-      `[AutoRole] Could not remove the saved role for guild ${guild.id}:`,
-      error,
-    );
+export function removeAutoRole(guild: Guild): void {
+  void configureAutoRole(guild, null).catch((error) => {
+    console.error(`[AutoRole] Could not remove the saved role for guild ${guild.id}:`, error);
   });
 }
 
