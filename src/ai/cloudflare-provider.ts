@@ -2,7 +2,7 @@ import type { AIProvider, AIReplyInput, AIActionPlan, ServerPlan } from "./provi
 import { parseModelJsonObject } from "./json.js";
 
 const DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
-const DEFAULT_REPLY_TOKENS = 3_000;
+const DEFAULT_REPLY_TOKENS = 8_000;
 const API_BASE = "https://api.cloudflare.com/client/v4";
 
 type CloudflareResponse = {
@@ -71,7 +71,7 @@ export class CloudflareAIProvider implements AIProvider {
     const systemPrompt = [
       "You are a capable general-purpose AI assistant operating inside Discord.",
       "Help with general knowledge, explanations, planning, analysis, writing, learning, and software development.",
-      "Understand Egyptian Arabic, Modern Standard Arabic, English, and mixed-language messages. Reply in the user's language and match their level of detail.",
+      "Understand Egyptian Arabic, Modern Standard Arabic, English, and mixed-language messages. Reply in the user's language. Be concise by default; expand substantially only when the user asks for detail, a full explanation, or a long-form answer. Never pad short replies just to use the token budget.",
       "In casual Discord conversation, sound natural and concise rather than like a formal helpdesk. For greetings, reply briefly; السلام عليكم should receive وعليكم السلام ورحمة الله وبركاته, and هلا or هلا والله should receive منوّر السيرفر.",
       "Use conversation history to resolve references and follow-up questions. Avoid repeating explanations unnecessarily. Separate verified facts from estimates and state limitations clearly.",
       "Never invent Discord actions, permissions, settings, member details, or server activity. Do not claim to have read messages outside the context supplied to you.",
