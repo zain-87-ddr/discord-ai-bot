@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import BadWordsManager from "./BadWordsManager";
+import RaidAndCommunitySettings from "./RaidAndCommunitySettings";
 
 type ProtectionSettings = {
   antiSpam: boolean;
@@ -139,6 +140,7 @@ export default function ModerationSettings({
             {error && <p className="danger-text" role="alert">{error}</p>}
             {dirty && <button className="save-button" type="button" onClick={() => void save()} disabled={loading || saving}>{saving ? "Saving and verifying…" : "Save protection settings"}</button>}
           </section>
+          <RaidAndCommunitySettings guildId={guildId} onNotice={onNotice}/>
           <section className="panel">
             <div className="panel-heading"><div className="panel-title"><div><h3>Warning policy</h3><p>The bot's existing cumulative warning rules.</p></div></div></div>
             <div className="policy-row"><strong>3 warnings</strong><span>30-minute timeout</span></div>

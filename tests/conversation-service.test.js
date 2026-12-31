@@ -45,9 +45,9 @@ test("generates an Arabic reply, stores both turns, and delivers in the channel"
   assert.deepEqual(providerInput.messages, [{ role: "user", content: "مرحبا" }]);
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].type, "channel");
-  assert.equal(deliveries[0].flags, 32768);
-  assert.equal(deliveries[0].components[0].toJSON().components[0].content, "أهلًا!");
-  assert.deepEqual(deliveries[0].allowedMentions, { repliedUser: false });
+  assert.equal(deliveries[0].content, "أهلًا!");
+  assert.equal("components" in deliveries[0], false);
+  assert.deepEqual(deliveries[0].allowedMentions, { repliedUser: true, parse: [] });
   assert.deepEqual(contextStore.getMessages({
     guildId: "guild-1",
     channelId: "channel-1",
@@ -98,8 +98,8 @@ test("delivers a DM response when requested", async () => {
 
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].type, "dm");
-  assert.equal(deliveries[0].content.flags, 32768);
-  assert.equal(deliveries[0].content.components[0].toJSON().components[0].content, "Private reply");
+  assert.equal(deliveries[0].content.content, "Private reply");
+  assert.deepEqual(deliveries[0].content.allowedMentions, { parse: [] });
 });
 
 test("does not store an empty provider response", async () => {

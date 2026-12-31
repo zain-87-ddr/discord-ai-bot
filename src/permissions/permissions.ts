@@ -18,8 +18,10 @@ import path from "node:path";
 import { getGuildLanguageOrDefault } from "../settings/guild-settings.ts";
 import type { GuildLanguage } from "../settings/guild-settings.ts";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const databasePath = process.env.DATABASE_PATH?.trim() || "/data/storage/bot.sqlite";
+const DATA_DIR = path.dirname(databasePath);
 const DATA_FILE = path.join(DATA_DIR, "permissions.json");
+const LEGACY_DATA_FILE = path.join(process.cwd(), "data", "permissions.json");
 
 export const PERMISSIONS_ROLE_SELECT = "permissions_role_select";
 export const PERMISSIONS_ACCESS_ROLE = "permissions_access_role";
@@ -296,7 +298,11 @@ let data: PermissionsData = {};
 function ensureDataFile() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(DATA_FILE)) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify({}, null, 2), "utf8");
+    if (fs.existsSync(LEGACY_DATA_FILE)) {
+      fs.copyFileSync(LEGACY_DATA_FILE, DATA_FILE);
+    } else {
+      fs.writeFileSync(DATA_FILE, JSON.stringify({}, null, 2), "utf8");
+    }
   }
 }
 
@@ -319,6 +325,7 @@ function saveData() {
     fs.renameSync(tempFile, DATA_FILE);
   } catch (error) {
     console.error("[Permissions] Could not save permissions:", error);
+    throw error;
   }
 }
 

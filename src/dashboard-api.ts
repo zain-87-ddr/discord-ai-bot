@@ -14,6 +14,8 @@ import { getProtectionSettings, setProtectionSettings, type ProtectionSettings }
 import { getTicketGuildConfig, setTicketGuildConfig } from "./tickets/ticket-store.js";
 import { sendConfiguredTicketPanel } from "./tickets/ticket-panel-flow.js";
 import { getEmbedStyle, saveEmbedStyle, type EmbedTemplate, type EmbedStyle } from "./embeds/store.js";
+import { getAntiRaidConfig, setAntiRaidConfig } from "./security/anti-raid-store.js";
+import { getQuietChatConfig, setQuietChatConfig } from "./community/quiet-chat-store.js";
 
 function send(response: ServerResponse, status: number, data: unknown): void {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -56,7 +58,7 @@ export function startDashboardApi(client: Client): void {
       return;
     }
 
-    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config|resources|tickets|embeds|protection)$/);
+    const match = url.pathname.match(/^\/api\/guilds\/(\d{17,20})\/(settings|bad-words|dashboard-config|resources|tickets|embeds|protection|anti-raid|quiet-chat)$/);
     if (!match) {
       send(response, 404, { error: "Not found." });
       return;
@@ -70,6 +72,54 @@ export function startDashboardApi(client: Client): void {
     }
 
     try {
+      if (resource === "anti-raid") {
+        if (request.method === "GET") {
+          send(response, 200, { config: await getAntiRaidConfig(guildId) });
+          return;
+        }
+        if (request.method === "PUT") {
+          const body = await readBody(request) as Record<string, unknown>;
+          if (typeof body.enabled !== "boolean" ||
+              (body.timeoutMinutes !== undefined && (typeof body.timeoutMinutes !== "number" || !Number.isInteger(body.timeoutMinutes) || body.timeoutMinutes < 1 || body.timeoutMinutes > 40320)) ||
+              Object.keys(body).some(key => !["enabled", "timeoutMinutes"].includes(key))) {
+            send(response, 400, { error: "Provide a valid enabled value and timeout duration (1–40320 minutes)." });
+            return;
+          }
+          if (body.enabled === true) {
+            const botMember = guild.members.me ?? await guild.members.fetchMe();
+            if (!botMember.permissions.has(PermissionFlagsBits.ModerateMembers)) {
+              send(response, 400, { error: "The bot needs Moderate Members permission to enable Anti-Raid." });
+              return;
+            }
+          }
+          const config = await setAntiRaidConfig(guildId, {
+            enabled: body.enabled,
+            ...(typeof body.timeoutMinutes === "number" ? { timeoutMinutes: body.timeoutMinutes } : {}),
+          });
+          send(response, 200, { ok: true, config });
+          return;
+        }
+        send(response, 405, { error: "Method not allowed." });
+        return;
+      }
+      if (resource === "quiet-chat") {
+        if (request.method === "GET") {
+          send(response, 200, { config: await getQuietChatConfig(guildId) });
+          return;
+        }
+        if (request.method === "PUT") {
+          const body = await readBody(request) as Record<string, unknown>;
+          if (typeof body.enabled !== "boolean" || Object.keys(body).some(key => key !== "enabled")) {
+            send(response, 400, { error: "Provide a valid enabled value." });
+            return;
+          }
+          const config = await setQuietChatConfig(guildId, body.enabled);
+          send(response, 200, { ok: true, config });
+          return;
+        }
+        send(response, 405, { error: "Method not allowed." });
+        return;
+      }
       if (resource === "embeds") {
         const templates: EmbedTemplate[] = [
           "system", "setup", "warning", "max-warning", "timeout", "untimeout",

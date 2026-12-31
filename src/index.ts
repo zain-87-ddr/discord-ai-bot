@@ -52,6 +52,12 @@ import { registerUndoSystem } from "./moderation/undo.js";
 import { sendMemberJoinLog, sendMemberLeaveLog, sendMessageDeleteLog, sendMessageEditLog, sendVoiceJoinLog, sendVoiceLeaveLog, sendVoiceMoveLog, sendChannelLog, sendRoleLog } from "./logs/index.js";
 import { sendWelcomeMessage } from "./welcome.js";
 import { registerAntiNuke } from "./security/anti-nuke.js";
+import { registerAntiRaid } from "./security/anti-raid.js";
+import { antiRaidCommand, handleAntiRaidCommand } from "./commands/anti-raid.js";
+import { badWordsCommand, handleBadWordsCommand } from "./commands/bad-words.js";
+import { quietChatCommand, handleQuietChatCommand } from "./commands/quiet-chat.js";
+import { registerQuietChat } from "./community/quiet-chat.js";
+import { handleSimpleGreeting } from "./community/greetings.js";
 
 const token = process.env.DISCORD_TOKEN?.trim();
 const clientId = process.env.DISCORD_CLIENT_ID?.trim();
@@ -89,6 +95,8 @@ registerAntiMassMention(client);
 registerAutoCleanupSystem(client);
 registerUndoSystem(client);
 registerAntiNuke(client);
+registerAntiRaid(client);
+registerQuietChat(client);
 
 client.on(Events.GuildMemberAdd, async (member) => {
   try {
@@ -187,6 +195,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && await handleServerPlanInteraction(interaction, roleConfigStore)) return;
     if (interaction.isChatInputCommand() && await handlePingInteraction(interaction)) return;
     if (interaction.isChatInputCommand() && await handleModerationInteraction(interaction)) return;
+    if (interaction.isChatInputCommand() && await handleAntiRaidCommand(interaction)) return;
+    if (interaction.isChatInputCommand() && await handleBadWordsCommand(interaction)) return;
+    if (interaction.isChatInputCommand() && await handleQuietChatCommand(interaction)) return;
     if (interaction.isChatInputCommand()) {
       const legacyCommand = legacyCommands.find((command) => command.data.name === interaction.commandName);
       if (legacyCommand) {
@@ -218,7 +229,10 @@ client.on(Events.MessageCreate, async (message) => {
       return;
     }
     const request = await getConversationRequest(message, botUser.id);
-    if (!request) return;
+    if (!request) {
+      await handleSimpleGreeting(message);
+      return;
+    }
     const guardResult = conversationRequestGuard.check(message.author.id, request.prompt);
     if (!guardResult.allowed) {
       if (guardResult.reason === "too_long") await message.reply({ content: "الرسالة طويلة جدًا. اختصرها وحاول تاني.", allowedMentions: { repliedUser: false } });
@@ -282,7 +296,7 @@ process.once("SIGTERM", () => shutdown("SIGTERM"));
 
 if (clientId) {
   const rest = new REST({ version: "10" }).setToken(token);
-  const commandBody = [...roleSetupCommands, pingCommand, ...tournamentCommands, ...moderationCommands, ...legacyCommands.map((command) => command.data)].map((command) => command.toJSON());
+  const commandBody = [...roleSetupCommands, pingCommand, antiRaidCommand, badWordsCommand, quietChatCommand, ...tournamentCommands, ...moderationCommands, ...legacyCommands.map((command) => command.data)].map((command) => command.toJSON());
   try {
     if (guildId) {
       await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body: commandBody });
