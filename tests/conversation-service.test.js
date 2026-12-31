@@ -48,6 +48,7 @@ test("generates an Arabic reply, stores both turns, and delivers in the channel"
   assert.equal(deliveries[0].content, "أهلًا!");
   assert.equal("components" in deliveries[0], false);
   assert.deepEqual(deliveries[0].allowedMentions, { repliedUser: true, parse: [] });
+  assert.equal(deliveries[0].__plainTextAI, true);
   assert.deepEqual(contextStore.getMessages({
     guildId: "guild-1",
     channelId: "channel-1",
@@ -100,6 +101,7 @@ test("delivers a DM response when requested", async () => {
   assert.equal(deliveries[0].type, "dm");
   assert.equal(deliveries[0].content.content, "Private reply");
   assert.deepEqual(deliveries[0].content.allowedMentions, { parse: [] });
+  assert.equal(deliveries[0].content.__plainTextAI, true);
 });
 
 test("does not store an empty provider response", async () => {
@@ -153,4 +155,17 @@ test("delivers generated source code as a downloadable file", async () => {
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].files.length, 1);
   assert.equal(deliveries[0].files[0].name, "example.ts");
+});
+
+test("splits long AI answers into plain-text Discord messages without pinging on every part", async () => {
+  const { request, deliveries } = createRequest();
+  await handleConversationRequest(request, {
+    contextStore: new ConversationContextStore(),
+    provider: { generateReply: async () => "x".repeat(4_200) },
+  });
+
+  assert.equal(deliveries.length, 3);
+  assert.ok(deliveries.every((delivery) => delivery.content.length <= 1_900));
+  assert.ok(deliveries.every((delivery) => delivery.__plainTextAI === true));
+  assert.deepEqual(deliveries.map((delivery) => delivery.allowedMentions.repliedUser), [true, false, false]);
 });
