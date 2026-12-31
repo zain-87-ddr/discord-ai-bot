@@ -24,7 +24,7 @@ export async function getConversationRequest(message: Message, botUserId: string
   if (!wasMentioned && !repliedToBotMessage) return null;
   const requestsDm = /\s+dm\s*$/i.test(message.content);
   const prompt = message.content
-    .replace(new RegExp(\`<@!?\${botUserId}>\`, "g"), " ")
+    .replace(new RegExp("<@!?" + botUserId + ">", "g"), " ")
     .replace(/\s+dm\s*$/i, "")
     .trim();
   const hasImageAttachment = [...(message.attachments?.values?.() ?? [])].some(attachment => {
