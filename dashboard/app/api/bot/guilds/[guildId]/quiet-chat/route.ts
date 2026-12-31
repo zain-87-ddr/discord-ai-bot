@@ -9,7 +9,7 @@ async function proxy(request: Request, context: Context) {
   const session = await getDashboardSession();
   if (!session) return NextResponse.json({ error: "Sign in with Discord first." }, { status: 401 });
   const { guildId } = await context.params;
-  if (!/^\\d{17,20}$/.test(guildId)) return NextResponse.json({ error: "Invalid server ID." }, { status: 400 });
+  if (!/^\d{17,20}$/.test(guildId)) return NextResponse.json({ error: "Invalid server ID." }, { status: 400 });
   const response = await fetch("https://discord.com/api/users/@me/guilds", {
     headers: { Authorization: `Bearer ${session.accessToken}` }, cache: "no-store",
   });
