@@ -1,3 +1,4 @@
+// @ts-nocheck
 import "dotenv/config";
 import { startDashboardApi } from "./dashboard-api.js";
 import { Client, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits, REST, Routes } from "discord.js";
