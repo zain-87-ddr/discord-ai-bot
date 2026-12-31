@@ -43,6 +43,7 @@ export async function deliverConversationResponse(request: ConversationRequest, 
   const codeFiles = extractCodeArtifacts(response).map(artifact =>
     new AttachmentBuilder(Buffer.from(artifact.content, "utf8"), { name: artifact.name }),
   );
+  const sourceChannel = request.sourceMessage.channel as any;
   if (request.destination === "dm") {
     try {
       for (const [index, chunk] of chunks.entries()) {
@@ -55,7 +56,7 @@ export async function deliverConversationResponse(request: ConversationRequest, 
       }
       return;
     } catch {
-      await request.sourceMessage.channel.send({
+      await sourceChannel.send({
         content: "مش قادر أبعتلك رسالة خاصة. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وجرب تاني.",
         reply: { messageReference: request.sourceMessage.id },
         allowedMentions: { repliedUser: true, parse: [] },
