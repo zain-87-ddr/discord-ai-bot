@@ -55,8 +55,9 @@ export async function deliverConversationResponse(request: ConversationRequest, 
       }
       return;
     } catch {
-      await request.sourceMessage.reply({
+      await request.sourceMessage.channel.send({
         content: "مش قادر أبعتلك رسالة خاصة. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وجرب تاني.",
+        reply: { messageReference: request.sourceMessage.id },
         allowedMentions: { repliedUser: true, parse: [] },
         __plainTextAI: true,
       } as never);
