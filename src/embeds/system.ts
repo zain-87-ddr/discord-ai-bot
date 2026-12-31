@@ -369,12 +369,14 @@ export function installEmbedPolicy(
       ) => {
         const sourceEmbed = Array.isArray(payload?.embeds) ? payload.embeds[0] : undefined;
         const metadata = sourceEmbed as (EmbedBuilder & { __gambliasTemplate?: string; __gambliasSnapshot?: any }) | undefined;
+        // Keep the marker until channel.send receives the payload.
+        // Message.reply delegates to channel.send, whose policy performs the final bypass.
+        const replyPayload =
+          payload && typeof payload === "object" && payload.__plainTextAI === true
+            ? payload
+            : convertToComponentsV2(payload, message.guildId, true);
         const result = originalReply(
-          convertToComponentsV2(
-            payload,
-            message.guildId,
-            true,
-          ),
+          replyPayload,
           ...args,
         );
         if (!metadata?.__gambliasTemplate || !metadata.__gambliasSnapshot) return result;
