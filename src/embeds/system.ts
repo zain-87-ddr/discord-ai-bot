@@ -254,6 +254,14 @@ function convertToComponentsV2(
   return converted;
 }
 
+export function prepareReplyPayload(payload: any, guildId?: string | null): any {
+  // Preserve the marker through Message.reply; channel.send consumes it at the final send boundary.
+  if (payload && typeof payload === "object" && payload.__plainTextAI === true) {
+    return payload;
+  }
+  return convertToComponentsV2(payload, guildId, true);
+}
+
 function installChannelSendPolicy(
   prototype: any,
 ): void {
@@ -371,10 +379,7 @@ export function installEmbedPolicy(
         const metadata = sourceEmbed as (EmbedBuilder & { __gambliasTemplate?: string; __gambliasSnapshot?: any }) | undefined;
         // Keep the marker until channel.send receives the payload.
         // Message.reply delegates to channel.send, whose policy performs the final bypass.
-        const replyPayload =
-          payload && typeof payload === "object" && payload.__plainTextAI === true
-            ? payload
-            : convertToComponentsV2(payload, message.guildId, true);
+        const replyPayload = prepareReplyPayload(payload, message.guildId);
         const result = originalReply(
           replyPayload,
           ...args,
