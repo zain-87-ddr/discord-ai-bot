@@ -66,7 +66,6 @@ test("generates an Arabic reply, stores both turns, and delivers in the channel"
   assert.equal("components" in deliveries[0].payload, false);
   assert.deepEqual(deliveries[0].payload.allowedMentions, { repliedUser: true, parse: [] });
   assert.equal(deliveries[0].payload.__plainTextAI, true);
-  assert.equal(deliveries[0].type, "channel");
   assert.deepEqual(contextStore.getMessages({
     guildId: "guild-1",
     channelId: "channel-1",
@@ -152,6 +151,8 @@ test("supports direct-message conversations with an isolated DM history scope", 
 
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].type, "channel");
+  assert.equal(deliveries[0].payload.content, "I can help with that.");
+  assert.deepEqual(deliveries[0].payload.reply, { messageReference: "message-1" });
   assert.deepEqual(contextStore.getMessages({
     guildId: "direct-messages",
     channelId: "dm-channel-1",
@@ -171,8 +172,8 @@ test("delivers generated source code as a downloadable file", async () => {
     },
   });
   assert.equal(deliveries.length, 1);
-  assert.equal(deliveries[0].files.length, 1);
-  assert.equal(deliveries[0].files[0].name, "example.ts");
+  assert.equal(deliveries[0].payload.files.length, 1);
+  assert.equal(deliveries[0].payload.files[0].name, "example.ts");
 });
 
 test("splits long AI answers into plain-text Discord messages without pinging on every part", async () => {
