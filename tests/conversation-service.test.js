@@ -9,11 +9,15 @@ function createRequest({ destination = "channel", userId = "user-1", guildId = "
   const sourceMessage = {
     guildId,
     channelId,
+    id: "message-1",
     author: {
       id: userId,
       send: async (content) => deliveries.push({ type: "dm", content }),
     },
-    reply: async (payload) => deliveries.push({ type: "channel", ...payload }),
+    channel: {
+      send: async (payload) => deliveries.push({ type: "channel", payload }),
+    },
+    reply: async (payload) => deliveries.push({ type: "legacy-reply", payload }),
   };
 
   return {
@@ -57,10 +61,11 @@ test("generates an Arabic reply, stores both turns, and delivers in the channel"
   assert.deepEqual(providerInput.messages, [{ role: "user", content: "مرحبا" }]);
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].type, "channel");
-  assert.equal(deliveries[0].content, "أهلًا!");
-  assert.equal("components" in deliveries[0], false);
-  assert.deepEqual(deliveries[0].allowedMentions, { repliedUser: true, parse: [] });
-  assert.equal(deliveries[0].__plainTextAI, true);
+  assert.equal(deliveries[0].payload.content, "أهلًا!");
+  assert.deepEqual(deliveries[0].payload.reply, { messageReference: "message-1" });
+  assert.equal("components" in deliveries[0].payload, false);
+  assert.deepEqual(deliveries[0].payload.allowedMentions, { repliedUser: true, parse: [] });
+  assert.equal(deliveries[0].payload.__plainTextAI, true);
   assert.deepEqual(contextStore.getMessages({
     guildId: "guild-1",
     channelId: "channel-1",
@@ -146,6 +151,8 @@ test("supports direct-message conversations with an isolated DM history scope", 
 
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].type, "channel");
+  assert.equal(deliveries[0].payload.content, "I can help with that.");
+  assert.deepEqual(deliveries[0].payload.reply, { messageReference: "message-1" });
   assert.deepEqual(contextStore.getMessages({
     guildId: "direct-messages",
     channelId: "dm-channel-1",
@@ -165,8 +172,8 @@ test("delivers generated source code as a downloadable file", async () => {
     },
   });
   assert.equal(deliveries.length, 1);
-  assert.equal(deliveries[0].files.length, 1);
-  assert.equal(deliveries[0].files[0].name, "example.ts");
+  assert.equal(deliveries[0].payload.files.length, 1);
+  assert.equal(deliveries[0].payload.files[0].name, "example.ts");
 });
 
 test("splits long AI answers into plain-text Discord messages without pinging on every part", async () => {
@@ -177,7 +184,8 @@ test("splits long AI answers into plain-text Discord messages without pinging on
   });
 
   assert.equal(deliveries.length, 3);
-  assert.ok(deliveries.every((delivery) => delivery.content.length <= 1_900));
-  assert.ok(deliveries.every((delivery) => delivery.__plainTextAI === true));
-  assert.deepEqual(deliveries.map((delivery) => delivery.allowedMentions.repliedUser), [true, false, false]);
+  assert.ok(deliveries.every((delivery) => delivery.payload.content.length <= 1_900));
+  assert.ok(deliveries.every((delivery) => delivery.payload.__plainTextAI === true));
+  assert.ok(deliveries.every((delivery) => delivery.payload.reply.messageReference === "message-1"));
+  assert.deepEqual(deliveries.map((delivery) => delivery.payload.allowedMentions.repliedUser), [true, false, false]);
 });

@@ -43,6 +43,7 @@ export async function deliverConversationResponse(request: ConversationRequest, 
   const codeFiles = extractCodeArtifacts(response).map(artifact =>
     new AttachmentBuilder(Buffer.from(artifact.content, "utf8"), { name: artifact.name }),
   );
+  const sourceChannel = request.sourceMessage.channel as any;
   if (request.destination === "dm") {
     try {
       for (const [index, chunk] of chunks.entries()) {
@@ -55,8 +56,9 @@ export async function deliverConversationResponse(request: ConversationRequest, 
       }
       return;
     } catch {
-      await request.sourceMessage.reply({
+      await sourceChannel.send({
         content: "مش قادر أبعتلك رسالة خاصة. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وجرب تاني.",
+        reply: { messageReference: request.sourceMessage.id },
         allowedMentions: { repliedUser: true, parse: [] },
         __plainTextAI: true,
       } as never);
@@ -64,8 +66,9 @@ export async function deliverConversationResponse(request: ConversationRequest, 
     }
   }
   for (const [index, chunk] of chunks.entries()) {
-    await request.sourceMessage.reply({
+    await sourceChannel.send({
       content: chunk,
+      reply: { messageReference: request.sourceMessage.id },
       ...(index === 0 && codeFiles.length ? { files: codeFiles } : {}),
       allowedMentions: { repliedUser: index === 0, parse: [] },
       __plainTextAI: true,
