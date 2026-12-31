@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { handleConversationRequest } from "../dist/ai/conversation-service.js";
 import { ConversationContextStore } from "../dist/ai/conversation-context.js";
+import { prepareReplyPayload } from "../dist/embeds/system.js";
 
 function createRequest({ destination = "channel", userId = "user-1", guildId = "guild-1", channelId = "channel-1" } = {}) {
   const deliveries = [];
@@ -25,6 +26,17 @@ function createRequest({ destination = "channel", userId = "user-1", guildId = "
     deliveries,
   };
 }
+
+test("preserves the AI plain-text marker through the message.reply policy", () => {
+  const payload = {
+    content: "AI response",
+    allowedMentions: { repliedUser: true, parse: [] },
+    __plainTextAI: true,
+  };
+
+  assert.equal(prepareReplyPayload(payload, "guild-1"), payload);
+  assert.equal(prepareReplyPayload({ content: "ordinary response" }, "guild-1").flags !== undefined, true);
+});
 
 test("generates an Arabic reply, stores both turns, and delivers in the channel", async () => {
   const { request, deliveries } = createRequest();
