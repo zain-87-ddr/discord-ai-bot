@@ -51,8 +51,9 @@ export async function handleBadWordsCommand(i: ChatInputCommandInteraction): Pro
     return true;
   }
   const words = current.words.slice(0, 40);
-  await i.reply({ ...v2Components(ar
+  const listContent = ar
     ? `## الكلمات الممنوعة (${current.words.length})\n${words.length ? words.map(word => `• ${word}`).join("\n") : "القائمة فاضية."}${current.words.length > words.length ? "\n… وفي كلمات تانية." : ""}`
-    : `## Prohibited words (${current.words.length})\n${words.length ? words.map(word => `• ${word}`).join("\n") : "The list is empty."}${current.words.length > words.length ? "\n… more words omitted." : ""}`, ephemeral: true });
+    : `## Prohibited words (${current.words.length})\n${words.length ? words.map(word => `• ${word}`).join("\n") : "The list is empty."}${current.words.length > words.length ? "\n… more words omitted." : ""}`;
+  await i.reply({ ...v2Components(listContent), ephemeral: true });
   return true;
 }
