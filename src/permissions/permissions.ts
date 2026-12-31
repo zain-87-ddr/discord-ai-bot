@@ -296,7 +296,11 @@ let data: PermissionsData = {};
 function ensureDataFile() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(DATA_FILE)) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify({}, null, 2), "utf8");
+    if (fs.existsSync(LEGACY_DATA_FILE)) {
+      fs.copyFileSync(LEGACY_DATA_FILE, DATA_FILE);
+    } else {
+      fs.writeFileSync(DATA_FILE, JSON.stringify({}, null, 2), "utf8");
+    }
   }
 }
 
