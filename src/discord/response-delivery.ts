@@ -66,8 +66,9 @@ export async function deliverConversationResponse(request: ConversationRequest, 
     }
   }
   for (const [index, chunk] of chunks.entries()) {
-    await request.sourceMessage.reply({
+    await sourceChannel.send({
       content: chunk,
+      reply: { messageReference: request.sourceMessage.id },
       ...(index === 0 && codeFiles.length ? { files: codeFiles } : {}),
       allowedMentions: { repliedUser: index === 0, parse: [] },
       __plainTextAI: true,
