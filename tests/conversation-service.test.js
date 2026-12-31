@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { handleConversationRequest } from "../dist/ai/conversation-service.js";
 import { ConversationContextStore } from "../dist/ai/conversation-context.js";
-import { prepareReplyPayload } from "../dist/embeds/system.js";
+import { convertToComponentsV2, prepareReplyPayload } from "../dist/embeds/system.js";
 
 function createRequest({ destination = "channel", userId = "user-1", guildId = "guild-1", channelId = "channel-1" } = {}) {
   const deliveries = [];
@@ -30,6 +30,15 @@ function createRequest({ destination = "channel", userId = "user-1", guildId = "
     deliveries,
   };
 }
+
+test("channel send policy preserves ordinary text instead of converting it to Components V2", () => {
+  const payload = { content: "AI answer as plain text" };
+  const result = convertToComponentsV2(payload, "guild-1", false);
+  assert.equal(result, payload);
+  assert.equal(result.content, "AI answer as plain text");
+  assert.equal(result.flags, undefined);
+  assert.equal(result.components, undefined);
+});
 
 test("preserves the AI plain-text marker through the message.reply policy", () => {
   const payload = {

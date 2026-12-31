@@ -69,7 +69,7 @@ function getFlags(value: any): number {
   return 0;
 }
 
-function convertToComponentsV2(
+export function convertToComponentsV2(
   payload: any,
   guildId?: string | null,
   convertContentOnly = true,
@@ -282,7 +282,7 @@ function installChannelSendPolicy(
       convertToComponentsV2(
         payload,
         this.guildId ?? this.guild?.id,
-        true,
+        false,
       ),
       ...args,
     );
