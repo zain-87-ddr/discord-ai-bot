@@ -323,6 +323,7 @@ function saveData() {
     fs.renameSync(tempFile, DATA_FILE);
   } catch (error) {
     console.error("[Permissions] Could not save permissions:", error);
+    throw error;
   }
 }
 
