@@ -1,6 +1,5 @@
 import { AttachmentBuilder } from "discord.js";
 import { extractCodeArtifacts } from "../ai/code-artifacts.js";
-import { v2Components } from "./ui.js";
 import type { ConversationRequest } from "./message-intake.js";
 
 const DISCORD_MESSAGE_LIMIT = 1_900;
@@ -64,7 +63,7 @@ export async function deliverConversationResponse(
     try {
       for (const [index, chunk] of chunks.entries()) {
         await request.sourceMessage.author.send({
-          ...v2Components(chunk),
+          content: chunk,
           ...(index === 0 && codeFiles.length ? { files: codeFiles } : {}),
           allowedMentions: { parse: [] },
         });
@@ -73,7 +72,7 @@ export async function deliverConversationResponse(
     } catch {
       await request.sourceMessage.reply({
         ...v2Components("مش قادر أبعتلك رسالة خاصة. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وجرب تاني."),
-        allowedMentions: { repliedUser: false },
+        allowedMentions: { repliedUser: true, parse: [] },
       });
       return;
     }
