@@ -5,14 +5,14 @@ import type { ConversationRequest } from "./message-intake.js";
 const DISCORD_MESSAGE_LIMIT = 1_900;
 
 function splitMessage(content: string): string[] {
-  const lines = content.trim().split(/(?<=\n)/u);
+  const lines = content.trim().split(/(?<=\\n)/u);
   const chunks: string[] = [];
   let current = "";
   let openFence: string | null = null;
   const pushCurrent = (): void => {
     if (!current.trim()) return;
-    chunks.push(openFence ? current.trimEnd() + "\n" + openFence.slice(0, 3) : current.trimEnd());
-    current = openFence ? openFence + "\n" : "";
+    chunks.push(openFence ? current.trimEnd() + "\\n" + openFence.slice(0, 3) : current.trimEnd());
+    current = openFence ? openFence + "\\n" : "";
   };
   for (const line of lines) {
     const fenceMatch = line.trim().match(/^(```+|~~~+)(.*)$/u);
@@ -30,12 +30,13 @@ function splitMessage(content: string): string[] {
     if (fenceMatch) openFence = openFence ? null : fenceMatch[1] + fenceMatch[2];
   }
   if (current.trim()) {
-    if (openFence) current = current.trimEnd() + "\n" + openFence.slice(0, 3);
+    if (openFence) current = current.trimEnd() + "\\n" + openFence.slice(0, 3);
     chunks.push(current.trimEnd());
   }
   return chunks;
 }
 
+/** Sends AI output as plain text, bypassing the server-wide embed presentation policy. */
 export async function deliverConversationResponse(request: ConversationRequest, response: string): Promise<void> {
   const chunks = splitMessage(response);
   if (!chunks.length) return;
@@ -49,14 +50,16 @@ export async function deliverConversationResponse(request: ConversationRequest, 
           content: chunk,
           ...(index === 0 && codeFiles.length ? { files: codeFiles } : {}),
           allowedMentions: { parse: [] },
-        });
+          __plainTextAI: true,
+        } as never);
       }
       return;
     } catch {
       await request.sourceMessage.reply({
         content: "مش قادر أبعتلك رسالة خاصة. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وجرب تاني.",
         allowedMentions: { repliedUser: true, parse: [] },
-      });
+        __plainTextAI: true,
+      } as never);
       return;
     }
   }
@@ -65,6 +68,7 @@ export async function deliverConversationResponse(request: ConversationRequest, 
       content: chunk,
       ...(index === 0 && codeFiles.length ? { files: codeFiles } : {}),
       allowedMentions: { repliedUser: index === 0, parse: [] },
-    });
+      __plainTextAI: true,
+    } as never);
   }
 }
