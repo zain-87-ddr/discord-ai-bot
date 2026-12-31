@@ -74,6 +74,13 @@ function convertToComponentsV2(
   guildId?: string | null,
   convertContentOnly = true,
 ): any {
+  // AI conversation replies must remain plain Discord messages, never embed containers.
+  if (payload && typeof payload === "object" && payload.__plainTextAI === true) {
+    const plainPayload = { ...payload };
+    delete plainPayload.__plainTextAI;
+    return plainPayload;
+  }
+
   if (typeof payload === "string") {
     if (!convertContentOnly) {
       return payload;
