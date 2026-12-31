@@ -11,11 +11,11 @@ function splitMessage(content: string): string[] {
   let openFence: string | null = null;
   const pushCurrent = (): void => {
     if (!current.trim()) return;
-    chunks.push(openFence ? \`\${current.trimEnd()}\n\${openFence.slice(0, 3)}\` : current.trimEnd());
-    current = openFence ? \`\${openFence}\n\` : "";
+    chunks.push(openFence ? current.trimEnd() + "\n" + openFence.slice(0, 3) : current.trimEnd());
+    current = openFence ? openFence + "\n" : "";
   };
   for (const line of lines) {
-    const fenceMatch = line.trim().match(/^(\`\`\`+|~~~+)(.*)$/u);
+    const fenceMatch = line.trim().match(/^(```+|~~~+)(.*)$/u);
     if (current.length + line.length > DISCORD_MESSAGE_LIMIT - (openFence ? 4 : 0)) pushCurrent();
     if (current.length + line.length > DISCORD_MESSAGE_LIMIT) {
       let remaining = line;
@@ -30,7 +30,7 @@ function splitMessage(content: string): string[] {
     if (fenceMatch) openFence = openFence ? null : fenceMatch[1] + fenceMatch[2];
   }
   if (current.trim()) {
-    if (openFence) current = \`\${current.trimEnd()}\n\${openFence.slice(0, 3)}\`;
+    if (openFence) current = current.trimEnd() + "\n" + openFence.slice(0, 3);
     chunks.push(current.trimEnd());
   }
   return chunks;
