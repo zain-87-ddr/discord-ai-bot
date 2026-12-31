@@ -9,20 +9,14 @@ function splitMessage(content: string): string[] {
   const chunks: string[] = [];
   let current = "";
   let openFence: string | null = null;
-
   const pushCurrent = (): void => {
     if (!current.trim()) return;
-    const completed = openFence ? `${current.trimEnd()}\n${openFence.slice(0, 3)}` : current.trimEnd();
-    chunks.push(completed);
-    current = openFence ? `${openFence}\n` : "";
+    chunks.push(openFence ? \`\${current.trimEnd()}\n\${openFence.slice(0, 3)}\` : current.trimEnd());
+    current = openFence ? \`\${openFence}\n\` : "";
   };
-
   for (const line of lines) {
-    const fenceMatch = line.trim().match(/^(```+|~~~+)(.*)$/u);
-    if (current.length + line.length > DISCORD_MESSAGE_LIMIT - (openFence ? 4 : 0)) {
-      pushCurrent();
-    }
-
+    const fenceMatch = line.trim().match(/^(\`\`\`+|~~~+)(.*)$/u);
+    if (current.length + line.length > DISCORD_MESSAGE_LIMIT - (openFence ? 4 : 0)) pushCurrent();
     if (current.length + line.length > DISCORD_MESSAGE_LIMIT) {
       let remaining = line;
       while (remaining.length > DISCORD_MESSAGE_LIMIT - current.length) {
@@ -32,33 +26,22 @@ function splitMessage(content: string): string[] {
         pushCurrent();
       }
       current += remaining;
-    } else {
-      current += line;
-    }
-
-    if (fenceMatch) {
-      if (openFence) openFence = null;
-      else openFence = fenceMatch[1] + fenceMatch[2];
-    }
+    } else current += line;
+    if (fenceMatch) openFence = openFence ? null : fenceMatch[1] + fenceMatch[2];
   }
-
   if (current.trim()) {
-    if (openFence) current = `${current.trimEnd()}\n${openFence.slice(0, 3)}`;
+    if (openFence) current = \`\${current.trimEnd()}\n\${openFence.slice(0, 3)}\`;
     chunks.push(current.trimEnd());
   }
   return chunks;
 }
 
-export async function deliverConversationResponse(
-  request: ConversationRequest,
-  response: string,
-): Promise<void> {
+export async function deliverConversationResponse(request: ConversationRequest, response: string): Promise<void> {
   const chunks = splitMessage(response);
-  if (chunks.length === 0) return;
-  const codeFiles = extractCodeArtifacts(response).map((artifact) =>
+  if (!chunks.length) return;
+  const codeFiles = extractCodeArtifacts(response).map(artifact =>
     new AttachmentBuilder(Buffer.from(artifact.content, "utf8"), { name: artifact.name }),
   );
-
   if (request.destination === "dm") {
     try {
       for (const [index, chunk] of chunks.entries()) {
@@ -71,18 +54,17 @@ export async function deliverConversationResponse(
       return;
     } catch {
       await request.sourceMessage.reply({
-        ...v2Components("مش قادر أبعتلك رسالة خاصة. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وجرب تاني."),
+        content: "مش قادر أبعتلك رسالة خاصة. فعّل استقبال الرسائل الخاصة من أعضاء السيرفر وجرب تاني.",
         allowedMentions: { repliedUser: true, parse: [] },
       });
       return;
     }
   }
-
   for (const [index, chunk] of chunks.entries()) {
     await request.sourceMessage.reply({
-      ...v2Components(chunk),
+      content: chunk,
       ...(index === 0 && codeFiles.length ? { files: codeFiles } : {}),
-      allowedMentions: { repliedUser: false },
+      allowedMentions: { repliedUser: index === 0, parse: [] },
     });
   }
 }
